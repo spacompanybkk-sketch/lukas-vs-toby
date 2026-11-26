@@ -26,6 +26,8 @@ export interface MapView {
   stones: { id: string; state: StoneState }[];
   /** The player's frame colour, for the flag on the next stone. */
   frame: string;
+  /** The finale's trophy stands on this island (world 5, finale won; see `mapTrophy`). */
+  trophy?: boolean;
 }
 
 /**
@@ -37,6 +39,8 @@ export interface MapView {
 export interface MapLayout {
   readonly stones: Record<string, Pt>;
   readonly flag: Pt | null;
+  /** The top of the trophy when one stands on this island, else null. */
+  readonly trophy: Pt | null;
   readonly hop: number;
   readonly version: number;
 }
@@ -97,6 +101,32 @@ const POLE = 1.1;
 const POLE_X = -0.62;
 const CLOTH_W = 0.64;
 const CLOTH_H = 0.5;
+
+/** Where the finale's trophy stands on the island (x, z in tiles; the same for both sides) and how tall it is. */
+export const TROPHY_AT: readonly [number, number] = [5.0, 0.5];
+const TROPHY_H = 1.25;
+
+/** A gold cup on a stone plinth, with a star on its top and the side's gem on its front (green leaf, pink brain). */
+function trophyGeometry(side: Faction): BufferGeometry {
+  const batch = new BoxBatch();
+  const gold = '#F59F0B';
+  const light = '#FFE680';
+  batch.boxOn(0, 0, 0, 0.95, 0.2, 0.95, '#6B7480', '#C3CAD3');
+  batch.boxOn(0, 0.2, 0, 0.7, 0.12, 0.7, '#9AA4B1', '#E9EEF3');
+  batch.boxOn(0, 0.32, 0, 0.18, 0.28, 0.18, gold, light);
+  batch.boxOn(0, 0.6, 0, 0.42, 0.1, 0.42, gold, light);
+  batch.boxOn(0, 0.7, 0, 0.62, 0.3, 0.62, gold, light);
+  batch.boxOn(0, 1.0, 0, 0.72, 0.1, 0.72, gold, light);
+  for (const sx of [-1, 1]) {
+    batch.boxOn(sx * 0.45, 0.78, 0, 0.14, 0.12, 0.2, gold, light);
+    batch.boxOn(sx * 0.5, 0.66, 0, 0.1, 0.16, 0.2, gold, light);
+  }
+  batch.boxOn(0, 1.1, 0, 0.16, 0.12, 0.16, '#FFF4B0', '#FFFFFF');
+  const gem = side === 'plants' ? ['#2E8B22', '#58C13B'] : ['#B01C5C', '#FF7DB1'];
+  batch.boxOn(0, 0.76, 0.32, 0.26, 0.18, 0.06, gem[0] as string, gem[1]);
+  batch.boxOn(0, 0.76, -0.32, 0.26, 0.18, 0.06, gem[0] as string, gem[1]);
+  return batch.build();
+}
 
 const TOP: Record<StoneState, string> = {
   closed: '#6B7480', open: '#E9EEF3', next: '#FFFFFF', done: '#FFD54A',
@@ -308,8 +338,8 @@ export class MapStage implements Director {
   private readonly stage: StageLike;
   /** Seconds on the page clock: the 3D hop and the HTML's CSS hop share it, so they keep in step. */
   private readonly clock: () => number;
-  private readonly out: { stones: Record<string, Pt>; flag: Pt | null; hop: number; version: number } = {
-    stones: {}, flag: null, hop: 0, version: 0,
+  private readonly out: { stones: Record<string, Pt>; flag: Pt | null; trophy: Pt | null; hop: number; version: number } = {
+    stones: {}, flag: null, trophy: null, hop: 0, version: 0,
   };
   private readonly flagPt: Pt = { x: 0, y: 0 };
   /** The canvas's place on the page, measured on open and on `measure()` (a resize), never per frame. */
@@ -323,6 +353,8 @@ export class MapStage implements Director {
   private stones: { id: string; mesh: Mesh; x: number; z: number }[] = [];
   private nextStone: Mesh | null = null;
   private flag: Mesh | null = null;
+  private trophy: Mesh | null = null;
+  private readonly trophyPt: Pt = { x: 0, y: 0 };
   /** The islands: the big one when it is not the stage's own Backyard lawn, and the four in the sky. */
   private readonly islands = new Group();
   private islandsKey = '';
@@ -401,8 +433,19 @@ export class MapStage implements Director {
         this.flag = flag;
       }
     });
+    // The finale's trophy, on its island only (a locked island has none).
+    if (view.trophy === true && !view.locked) {
+      const trophy = new Mesh(trophyGeometry(view.side), material);
+      trophy.name = 'map-trophy';
+      trophy.position.set(TROPHY_AT[0], 0, TROPHY_AT[1]);
+      trophy.castShadow = true;
+      trophy.receiveShadow = true;
+      this.root.add(trophy);
+      this.trophy = trophy;
+    }
     this.out.stones = points;
     this.out.flag = this.flag ? this.flagPt : null;
+    this.out.trophy = this.trophy ? this.trophyPt : null;
     this.dirty = true;
     // The camera rises over the island; the worlds in the sky stay in the picture.
     this.stage.rig.frameSubject(
@@ -444,6 +487,7 @@ export class MapStage implements Director {
       const s = this.stones[i]!;
       this.project(s.x, STONE_TOP, s.z, this.out.stones[s.id]!);
     }
+    if (this.trophy) this.project(TROPHY_AT[0], TROPHY_H, TROPHY_AT[1], this.trophyPt);
     this.out.hop = 0;
     if (this.flag && this.nextStone) {
       // The middle of the cloth: the player's picture goes there.
@@ -471,6 +515,7 @@ export class MapStage implements Director {
   frame(_alpha: number, _realDt: number, _gameDt = 0): void {
     const t = this.clock();
     if (this.nextStone) this.nextStone.position.y = hopHeight(t) * HOP;
+    if (this.trophy) this.trophy.rotation.y = t * 0.9;
     for (let i = 0; i < this.worlds.length; i++) {
       const w = this.worlds[i]!;
       w.mesh.position.y = w.y + Math.sin(t * 0.6 + w.phase) * 0.08;
@@ -555,5 +600,6 @@ export class MapStage implements Director {
     this.stones = [];
     this.nextStone = null;
     this.flag = null;
+    this.trophy = null;
   }
 }

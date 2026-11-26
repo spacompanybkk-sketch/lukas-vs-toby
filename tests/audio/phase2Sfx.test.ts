@@ -24,6 +24,8 @@ const BOSS: SfxName[] = [
 const STRIKE: SfxName[] = ['strikeWindup', 'strikeImpact'];
 /** Versus on two devices: an invite arriving. Checked below. */
 const VERSUS: SfxName[] = ['chime'];
+/** The campaign endings' tune (a long sting: checked in audio.test.ts). */
+const ENDING: SfxName[] = ['ending'];
 
 interface Render { length: number; peak: number; layered: number; sources: number }
 
@@ -47,7 +49,7 @@ function render(name: SfxName, pitch = 1): Render {
 
 describe('phase 2 sound effects', () => {
   it('the name list is exactly the phase 1 names plus the new ones', () => {
-    expect([...SFX_NAMES].sort()).toEqual([...PHASE1, ...SHORT, ...LONG, ...BOSS, ...STRIKE, ...VERSUS].sort());
+    expect([...SFX_NAMES].sort()).toEqual([...PHASE1, ...SHORT, ...LONG, ...BOSS, ...STRIKE, ...VERSUS, ...ENDING].sort());
     expect(new Set(SFX_NAMES).size).toBe(SFX_NAMES.length);
     expect(SHORT).toHaveLength(32);
   });

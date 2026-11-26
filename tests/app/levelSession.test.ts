@@ -174,6 +174,17 @@ describe('a result travels: start → end → pending on the device → applied 
     expect(readPending(host, me().slot)).toBeNull();
   });
 
+  it('the outcome carries the stars the level had BEFORE the write (the campaign ending needs the stars before the match)', () => {
+    const first = settleLevel(host, levelRecord(playToEnd(p11()))!, me().slot)!;
+    expect(first.starsBefore).toBe(0);
+    expect(me().plants.stars['p1-1']).toBe(3); // after the write it is the new stars: only the outcome still knows
+    const again = settleLevel(host, { ...levelRecord(playToEnd(p11(), { hurt: 0.4 }))!, battleId: 'b-second-win' }, me().slot)!;
+    expect(again.starsBefore).toBe(3);
+    // a loss on a level never won: still 0 before
+    const lost = settleLevel(host, { ...levelRecord(playToEnd(levelById('p1-2')!, { win: false }))!, battleId: 'b-loss' }, me().slot)!;
+    expect(lost.starsBefore).toBe(0);
+  });
+
   it('the record is on the device before the save changes (a crash in between loses nothing)', () => {
     const rec = levelRecord(playToEnd(p11()))!;
     let seen: ReturnType<typeof readPending> = null;

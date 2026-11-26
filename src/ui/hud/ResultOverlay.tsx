@@ -20,6 +20,7 @@ import type { Faction } from '../../sim/types';
 import { BOYS } from './BaseBars';
 import type { BoyPortraits } from './BaseBars';
 import { formatClock } from './TopBar';
+import { firstFinaleWin, playEnding } from '../../scenes/ending';
 import { VersusResult } from '../versus/VersusResult';
 import type { VersusResultVM } from '../versus/VersusResult';
 import './hud.css';
@@ -98,7 +99,7 @@ export function resultWord(result: NonNullable<BattleResult>): 'VICTORY!' | 'DEF
 
 /** VICTORY! / DEFEAT / DRAW, the winner's portrait, the match time, Play again and Menu. */
 export function ResultOverlay(props: ResultOverlayProps) {
-  if (props.level !== undefined && props.level !== null) return <LevelResultOverlay {...props} level={props.level} />;
+  if (props.level !== undefined && props.level !== null) return <LevelFlow {...props} level={props.level} />;
   if (props.versus !== undefined) return <VersusResultOverlay {...props} versus={props.versus} />;
   const { result, playerFaction, seconds, portraits = {}, onPlayAgain, onMenu, coins = null, rankUp = null } = props;
   const word = resultWord(result);
@@ -171,6 +172,25 @@ export function UnitTraits({ unit, hidden = false }: { unit: UnitKey; hidden?: b
 }
 
 type Step = 'stars' | 'coins' | 'unlock';
+
+/**
+ * A level's result, with the campaign ending first when this was the first win of a finale (`p5-8` / `z5-8`:
+ * `firstFinaleWin` from the stars the save held before this match, which the outcome carries, never the stars after
+ * it). The ending covers the screen; when it is over (HOME, or a tap after 4 s) the usual result shows. A later
+ * win of the finale, a loss and every other level go straight to the result.
+ */
+function LevelFlow(props: ResultOverlayProps & { level: LevelOutcome }) {
+  const { level, playerFaction, portraits = {} } = props;
+  const [ending, setEnding] = useState(() => firstFinaleWin(level.levelId, level.starsBefore ?? -1, level.won));
+  const face = portraits[BOYS[playerFaction].key];
+  useEffect(() => {
+    if (!ending) return undefined;
+    const handle = playEnding(playerFaction, { onDone: () => setEnding(false), portrait: face });
+    return () => handle.dispose();
+  }, [ending, playerFaction, face]);
+  if (ending) return <div data-screen="result" data-level-result={level.levelId} data-ending={playerFaction} hidden />;
+  return <LevelResultOverlay {...props} level={level} />;
+}
 
 /**
  * Why a star was won or lost, without words: the level's own star rule (`starRule`) drawn as its

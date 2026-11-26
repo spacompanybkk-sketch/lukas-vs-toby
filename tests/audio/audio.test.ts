@@ -756,6 +756,40 @@ describe('music', () => {
   });
 });
 
+describe('the campaign endings\' tune', () => {
+  it('is eight bars of 2/4 at 112 bpm that land on the tonic, with a melody, a bass and drums', () => {
+    const notes = stingNotes('ending', 5);
+    expect(notes.every((n) => n.time >= 5)).toBe(true);
+    const last = Math.max(...notes.map((n) => n.time));
+    expect(last).toBeLessThan(5 + 8 * (BAR_SECONDS / 2));
+    expect(last).toBeGreaterThan(5 + 7 * (BAR_SECONDS / 2));
+    for (const layer of [0, 1, 2] as const) expect(notes.some((n) => n.layer === layer), `layer ${layer}`).toBe(true);
+    // the last melody note is a C (pitch class 0): the tonic
+    const melody = notes.filter((n) => n.layer === 1);
+    expect(melody[melody.length - 1]!.midi % 12).toBe(0);
+    // longer than the win sting (the ending is the big moment) and not the same tune
+    expect(notes.length).toBeGreaterThan(stingNotes('win', 5).length);
+  });
+
+  it('is an in-tune sting like win and lose: it plays at its written pitch', async () => {
+    const { engine, fake } = await unlockedEngine();
+    const firstFrequency = (from: number): number => {
+      const osc = fake.nodes.slice(from).find((n): n is FakeOscillator => n instanceof FakeOscillator)!;
+      return osc.frequency.events[0]!.value;
+    };
+    fake.advance(0.3);
+    let from = fake.nodes.length;
+    engine.play('ending', { pitch: 1 });
+    const written = firstFrequency(from);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    fake.advance(0.3);
+    from = fake.nodes.length;
+    engine.play('ending');
+    expect(firstFrequency(from)).toBeCloseTo(written, 9);
+    vi.restoreAllMocks();
+  });
+});
+
 describe('battleIntensity', () => {
   it('is 0 for an empty, healthy match', () => {
     expect(battleIntensity(new Match(defaultConfig(1)).state)).toBe(0);

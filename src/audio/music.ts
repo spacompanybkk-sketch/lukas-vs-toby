@@ -430,6 +430,24 @@ const WIN: readonly Note[] = [
   ...line(2, 0.6, 'r:6 C6:0.25 E6:0.25 G6:0.25 C7:1', 1),
 ];
 
+/**
+ * The campaign endings' tune: eight bars of 2/4 (8.6 s) in C major, a big marching fanfare that
+ * climbs, turns at bar 6 and lands on the tonic with a crash. Both endings play it.
+ */
+const ENDING: readonly Note[] = [
+  ...line(1, 0.9, 'C5:0.5 E5:0.5 G5:1 | A5:0.5 G5:0.5 E5:1 | F5:0.5 A5:0.5 C6:1 | B5:0.5 A5:0.5 G5:1 | E5:0.5 G5:0.5 C6:1 | D6:0.5 C6:0.5 A5:1 | G5:0.5 A5:0.5 B5:0.5 D6:0.5 | C6:2', 0.9),
+  ...line(0, 0.85, 'C2:1 G2:1 | A1:1 E2:1 | F2:1 C2:1 | G2:1 D2:1 | C2:1 G2:1 | F2:1 A1:1 | G2:1 G2:1 | C2:2', 0.8),
+  ...chord(0.5, 'C4 E4 G4', [0.5, 1.5, 8.5, 9.5], 0.3),
+  ...chord(0.5, 'C4 E4 A4', [2.5, 3.5], 0.3),
+  ...chord(0.5, 'C4 F4 A4', [4.5, 5.5, 10.5, 11.5], 0.3),
+  ...chord(0.5, 'B3 D4 G4', [6.5, 7.5, 12.5, 13.5], 0.3),
+  ...chord(0.6, 'C4 E4 G4 C5', [14], 1.9),
+  ...hits(KICK, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], 0.8),
+  ...hits(SNARE, [1, 3, 5, 7, 9, 11, 13, 13.5, 14], 0.6),
+  ...hits(OPEN_HAT, [14], 0.6, 1),
+  ...line(2, 0.55, 'r:8 G5:0.5 E5:0.5 G5:0.5 C6:0.5 | r:4 C6:0.25 E6:0.25 G6:0.25 C7:1.25', 1),
+];
+
 const LOSE: readonly Note[] = [
   // a sad trombone, "wah wah wah waaah", that settles gently on A minor
   ...line(1, 0.8, 'G4:1 F#4:1 | F4:1 E4:3 | r:2', 0.85),
@@ -502,9 +520,9 @@ export function easeIntensity(from: number, to: number, elapsed: number): number
   return from + (to - from) * t;
 }
 
-/** The win or lose sting, starting at `start`. */
-export function stingNotes(kind: 'win' | 'lose', start: number): NoteEvent[] {
-  return toEvents(kind === 'win' ? WIN : LOSE, start);
+/** The win, lose or campaign-ending sting, starting at `start`. */
+export function stingNotes(kind: 'win' | 'lose' | 'ending', start: number): NoteEvent[] {
+  return toEvents(kind === 'win' ? WIN : kind === 'lose' ? LOSE : ENDING, start);
 }
 
 /** Which instrument plays a note (see the header for the rule). */

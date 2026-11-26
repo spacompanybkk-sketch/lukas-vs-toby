@@ -30,16 +30,17 @@ type Layout = NonNullable<ReturnType<MapHost['layout']>>;
  * A 3D map stand-in: records what it is told and lays the stones out on a line. Like MapStage, its
  * layout is one object whose version goes up only when something moved (a view or a measure).
  */
-function fakeHost(): MapHost & { views: MapHostView[]; layouts: number; out: { stones: Record<string, { x: number; y: number }>; flag: { x: number; y: number } | null; hop: number; version: number } } {
+function fakeHost(): MapHost & { views: MapHostView[]; layouts: number; out: { stones: Record<string, { x: number; y: number }>; flag: { x: number; y: number } | null; trophy: { x: number; y: number } | null; hop: number; version: number } } {
   const views: MapHostView[] = [];
   let open = false;
   const host = {
     views,
     layouts: 0,
-    out: { stones: {} as Record<string, { x: number; y: number }>, flag: null as { x: number; y: number } | null, hop: 9, version: 0 },
+    out: { stones: {} as Record<string, { x: number; y: number }>, flag: null as { x: number; y: number } | null, trophy: null as { x: number; y: number } | null, hop: 9, version: 0 },
     relayout(v: MapHostView) {
       host.out.stones = Object.fromEntries(v.stones.map((s, i) => [s.id, { x: 100 + i * 100, y: 400 - i * 10 }]));
       host.out.flag = v.stones.some((s) => s.state === 'next') ? { x: 55, y: 66 } : null;
+      host.out.trophy = v.trophy ? { x: 520, y: 310 } : null;
       host.out.version++;
     },
     open: (v: MapHostView) => { open = true; views.push(v); calls.push(`open ${v.side}`); host.relayout(v); },
@@ -195,6 +196,7 @@ describe('Map screen', () => {
         { arena: 'tundra', locked: true }, { arena: 'citadel', locked: true },
       ],
       stones: [{ id: 'p1-1', state: 'done' }, { id: 'p1-2', state: 'next' }, ...['3', '4', '5', '6', '7', '8'].map((n) => ({ id: `p1-${n}`, state: 'closed' }))],
+      trophy: false,
     });
     expect(at('[data-stone="p1-1"]')).toBe('translate3d(100px, 400px, 0)');
     expect(at('[data-stone="p1-3"]')).toBe('translate3d(300px, 380px, 0)');

@@ -55,6 +55,11 @@ export interface LevelOutcome {
   next: LevelDef | null;
   /** The share the stars were measured on (`starRule`), for the result's meter; null or absent: not known. */
   share?: number | null;
+  /**
+   * The stars the save held on this level BEFORE this result was written (read ahead of the write: after it the
+   * answer is always the new stars). The campaign ending plays on a win of a finale with 0 here. Absent: not known.
+   */
+  starsBefore?: number;
 }
 
 /** What the level flow needs from the player session (the app's `session`; tests pass their own). */
@@ -189,6 +194,7 @@ function apply(host: LevelHost, rec: LevelRecord | FreePlayRecord, levels: reado
   const def = levelById(rec.levelId, levels);
   if (def === null || def.side !== rec.side || host.player.peek() === null) return null;
   let paid = { coins: 0, newStars: 0, unlocked: null as CardKey | null };
+  const starsBefore = host.player.peek()?.[def.side].stars[def.id] ?? 0;
   host.update((save) => {
     const r = applyLevelResult(save, def, rec.stars, host.now(), rec.battleId);
     paid = { coins: r.coins, newStars: r.newStars, unlocked: r.unlocked };
@@ -200,6 +206,7 @@ function apply(host: LevelHost, rec: LevelRecord | FreePlayRecord, levels: reado
     levelId: def.id, won: rec.won, stars: rec.stars, ...paid,
     next: next !== null && save !== null && isOpen(save, next, levels) ? next : null,
     share: rec.share ?? null,
+    starsBefore,
   };
 }
 

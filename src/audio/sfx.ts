@@ -33,7 +33,9 @@ export type SfxName = 'place' | 'spawnZombie' | 'pea' | 'brainThrow' | 'hit' | '
   // worlds machinery: any boss's strike (its warning, its blow)
   | 'strikeWindup' | 'strikeImpact'
   // Versus on two devices: an invite arriving
-  | 'chime';
+  | 'chime'
+  // the campaign endings' tune
+  | 'ending';
 
 export type Recipe = (v: Voice, t: number, p: number) => void;
 
@@ -205,7 +207,7 @@ function suddenDeath(v: Voice, t: number, p: number): void {
 }
 
 /** A sting from music.ts played with the music's instruments, all in this one voice. */
-function sting(kind: 'win' | 'lose'): Recipe {
+function sting(kind: 'win' | 'lose' | 'ending'): Recipe {
   return (v, t, p) => {
     for (const n of stingNotes(kind, t)) playNote(v, instrumentFor(n), n.midi, n.time, n.length, n.velocity, p);
   };
@@ -1016,7 +1018,7 @@ export const SFX: Record<SfxName, Recipe> = {
   thunderbolt, vines, sunShower, healingRain, rockWall, meteor, fog, brainFeast, frenzy, graveRise,
   titanRoar, titanDefeat, oakCreak, oakDefeat, howlerHowl, howlerDefeat, melonCrack, melonDefeat, pharaohCall, pharaohDefeat, cactusCreak, cactusDefeat,
   yetiRoar, yetiDefeat, glowcapPuff, glowcapDefeat, kingRoar, kingDefeat, sunflowerBeam, sunflowerDefeat, strikeWindup, strikeImpact,
-  chime,
+  chime, ending: sting('ending'),
 };
 
 export const SFX_NAMES = Object.keys(SFX) as SfxName[];

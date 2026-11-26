@@ -243,3 +243,18 @@
 .kind__main { width: 100% !important; height: 100% !important; }
 .kind__corner { position: absolute; right: -14%; bottom: -14%; width: 56% !important; height: 56% !important; }
 .digits { display: inline-flex; }
+
+/* ---- The finale's trophy (world 5, once the finale is won): a gold cup over its 3D model; a tap replays the ending ---- */
+.map__trophy {
+  position: absolute; left: 0; top: 0;
+  width: clamp(64px, min(7vw, 10.5vh), 96px); aspect-ratio: 1;
+  padding: 0; border: 0; background: none;
+  translate: -50% -100%;
+  pointer-events: auto; will-change: transform; z-index: 2;
+}
+.map--flat .map__trophy { translate: -50% -50%; }
+.map:not(.map--flat) .map__trophy:not([data-placed]) { visibility: hidden; }
+.map__trophy-pic { width: 100%; height: 100%; filter: drop-shadow(0 3px 0 rgba(26, 16, 8, 0.45)); }
+.map__trophy:active .map__trophy-pic { translate: 0 2px; filter: brightness(var(--press-dim)); }
+/* While an ending plays over the map, the map's own pictures step aside. */
+.map.is-ending > * { visibility: hidden; }

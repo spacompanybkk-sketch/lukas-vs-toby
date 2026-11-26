@@ -7,6 +7,7 @@ import type { WorldKey } from '../../data/worlds';
 import type { Theme } from '../../audio/music';
 import type { Save } from '../../progress/save';
 import type { CardKey, Faction, UnitKey } from '../../sim/types';
+import { trophyOn } from '../../scenes/ending';
 
 /**
  * A stone on the map: `closed` (padlock), `next` (the one to play now: it bounces and the
@@ -117,4 +118,12 @@ export interface StarGoal { kind: 'win' | 'base' | 'clock'; share: number }
 export function starGoals(def: LevelDef, thresholds: { base: { two: number; three: number }; clock: { two: number; three: number } }): StarGoal[] {
   const [kind, t] = def.kind === 'breakthrough' ? ['clock' as const, thresholds.clock] : ['base' as const, thresholds.base];
   return [{ kind: 'win', share: 1 }, { kind, share: t.two }, { kind, share: t.three }];
+}
+
+/**
+ * Whether `side`'s trophy stands on the island of `world` of its map: on world 5 (the Citadel for the plants, the
+ * Backyard for the zombies) once the finale has stars; read from the stars alone.
+ */
+export function mapTrophy(save: Save, side: Faction, world: World): boolean {
+  return world === 5 && trophyOn(save, side);
 }

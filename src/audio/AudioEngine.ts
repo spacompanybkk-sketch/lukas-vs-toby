@@ -50,7 +50,7 @@ const RESUME_TIMEOUT_MS = 300;
  */
 const NEW_GESTURE_MS = 50;
 /** Musical effects stay at their written pitch unless a pitch is given, so they are in tune. */
-const IN_TUNE: ReadonlySet<SfxName> = new Set<SfxName>(['win', 'lose', 'suddenDeath']);
+const IN_TUNE: ReadonlySet<SfxName> = new Set<SfxName>(['win', 'lose', 'suddenDeath', 'ending']);
 
 /** When the voices are all taken, a new effect may only push out one of equal or lower rank. */
 export const PRIORITY: Record<SfxName, number> = {
@@ -67,7 +67,7 @@ export const PRIORITY: Record<SfxName, number> = {
   pharaohCall: 3, pharaohDefeat: 3, cactusCreak: 3, cactusDefeat: 3,
   yetiRoar: 3, yetiDefeat: 3, glowcapPuff: 3, glowcapDefeat: 3,
   kingRoar: 3, kingDefeat: 3, sunflowerBeam: 3, sunflowerDefeat: 3,
-  chime: 2,
+  chime: 2, ending: 3,
 };
 
 interface Graph { master: GainNode; sfx: GainNode; music: GainNode; noise: AudioBuffer }
