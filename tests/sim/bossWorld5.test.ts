@@ -24,7 +24,7 @@ const SLAM = (everySeconds: number) => ({ kind: 'slam', everySeconds, windupSeco
 
 describe('the rows (content design §2, Ruling 4)', () => {
   it('the Zombie King: lane 2, speed 0.1, a crystal dome (x0.5, 7 s) that bounces straight shots at both marks', () => {
-    expect([king.hp, king.speed, king.col, king.guardFactor]).toEqual([9000, 0.1, undefined, undefined]);
+    expect([king.hp, king.speed, king.col, king.guardFactor]).toEqual([11000, 0.1, undefined, undefined]);
     expect(king.patterns.filter((p) => p.kind === 'shield')).toEqual([
       { kind: 'shield', everySeconds: 0, atHealth: [0.66, 0.33], seconds: 7, damageFactor: 0.5, bouncesStraight: true },
     ]);
