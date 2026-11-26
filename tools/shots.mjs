@@ -95,17 +95,10 @@ const SCENARIOS = [
   // Each level as it would sit on a card: 88 x 112 pixels.
   portraits('gallery-portraits', 'peashooter'),
   // The three plants of the first level, side by side at the lawn angle.
-  { name: 'gallery-plants', url: '/?scene=gallery&models=peashooter,sunflower,walnutBomb&t=0.4' },
-  { name: 'gallery-sunflower', url: '/?scene=gallery&model=sunflower&t=0.4' },
-  { name: 'gallery-sunflower-front', url: '/?scene=gallery&model=sunflower&t=0.4&pitch=20&yaw=38' },
-  { name: 'gallery-sunflower-back', url: '/?scene=gallery&model=sunflower&t=0.4&pitch=24&yaw=-142' },
   {
     // Paying out: the nod and the flare at their fullest, and on the way back.
-    name: 'gallery-sunflower-pulse',
-    url: '/?scene=gallery&model=sunflower&clip=shoot&t=0',
     frames: [0.15, 0.3].map((t) => ({ suffix: t.toFixed(2), run: (page) => pose(page, 'shoot', t) })),
   },
-  portraits('gallery-portraits-sunflower', 'sunflower'),
   { name: 'gallery-walnutBomb', url: '/?scene=gallery&model=walnutBomb&t=0.4' },
   { name: 'gallery-walnutBomb-front', url: '/?scene=gallery&model=walnutBomb&t=0.4&pitch=20&yaw=38' },
   { name: 'gallery-walnutBomb-back', url: '/?scene=gallery&model=walnutBomb&t=0.4&pitch=24&yaw=-142' },
@@ -529,6 +522,48 @@ const SCENARIOS = [
       frames: times.map((t, i) => ({ suffix: `t${t}`, run: (page) => (i === 0 ? Promise.resolve() : open(page, url(t))) })),
     };
   }),
+  // The Citadel's finale boss (step 5 Task 2) as a model and its moves, then in its own world at the
+  // iPad's size (1024x650): entrance, each wind-up, strike, each shield, phase 2 and 3, defeat.
+  { name: 'gallery-bosses-w5', url: '/?scene=gallery&models=zombieKing&t=0.4&cloud=fake' },
+  moves('zombieKing', [
+    // (A part shown stays shown for the frames after it: the plain moves first.)
+    ['windup', 'ability', 1.3], ['slam', 'ability', 1.62], ['pour', 'shoot', 1.0], ['roar', 'cheer', 0.3], ['topple', 'die', 0.9],
+    ['crown', 'idle', 0.4, ['crownGlow']], ['cape', 'idle', 0.4, ['capeFire']],
+  ]),
+  ...[
+    // The King over the Citadel's lava (lane 2 columns 4-5, as p5-8), its shipped patterns with the demo's own hp (4500): it falls at 56.2 s.
+    ['boss-zombieKing-enter', 'zombieKing', [0.5, 1.0]],
+    ['boss-zombieKing-summon', 'zombieKing', [8.05, 8.6]], // two Brain Eaters at 8 s
+    ['boss-zombieKing-shield', 'zombieKing', [16.5, 18.5]], // the crystal dome from 16.1 s (up for 7 s), the crown blazing
+    ['boss-zombieKing-pour', 'zombieKing', [20.4, 21.3, 21.95]], // the lava pour winds up 20.1-22.1 s on three tiles: streams hang and come down
+    ['boss-zombieKing-blow', 'zombieKing', [22.15, 22.5, 23.0]], // the blow: splashes on the tiles, burning
+    ['boss-zombieKing-phase2', 'zombieKing', [26, 31]], // the crown blazing, a Necromancer after the dome
+    ['boss-zombieKing-shield2', 'zombieKing', [36, 38.5]], // the second dome from 35.6 s, the cape on fire
+    ['boss-zombieKing-lane', 'zombieKing', [40.0, 41.0, 41.6, 41.75, 42.3]], // the lane pour winds up 39.6-41.6 s, lands, splashes ten tiles
+    ['boss-zombieKing-phase3', 'zombieKing', [45, 49]], // phase 3: a Trident Zombie, a slam every 6 s
+    ['boss-zombieKing-slam', 'zombieKing', [53.3, 54.2, 54.7]], // the sceptre slam winds up 53.1-54.6 s
+    ['boss-zombieKing-defeat', 'zombieKing', [56.4, 57.0, 57.8, 58.6]], // falls at 56.2 s; its crystals break
+  ].map(([name, boss, times]) => {
+    const url = (t) => `/?scene=boss-demo&boss=${boss}&seed=1&t=${t}&cloud=fake`;
+    return {
+      name,
+      url: url(times[0]),
+      viewport: { width: 1024, height: 650 },
+      frames: times.map((t, i) => ({ suffix: `t${t}`, run: (page) => (i === 0 ? Promise.resolve() : open(page, url(t))) })),
+    };
+  }),
+  // The King close up (`&focus=lane,x,half`), at the zombies' edge.
+  ...[
+    ['boss-zombieKing-close', 'zombieKing', [1.0, 17, 21.5, 22.4, 36.5, 56.8], '2,6.6,2.4'],
+  ].map(([name, boss, times, focus]) => {
+    const url = (t) => `/?scene=boss-demo&boss=${boss}&seed=1&t=${t}&focus=${focus}&cloud=fake`;
+    return {
+      name,
+      url: url(times[0]),
+      viewport: { width: 1024, height: 650 },
+      frames: times.map((t, i) => ({ suffix: `t${t}`, run: (page) => (i === 0 ? Promise.resolve() : open(page, url(t))) })),
+    };
+  }),
   // A boss's strike (worlds machinery Task 5): the demo's test-only Titan (`&strike=`), its warning
   // on four tiles (3.5 s), its blow (5.05 s), its warning on a whole lane (9.5 s), in each tint.
   ...['stun', 'blind', 'burn', 'none'].map((status) => {
@@ -548,7 +583,6 @@ const SCENARIOS = [
     url: '/',
     steps: async (page) => {
       await demoAt(page, 45);
-      await asPlayer(page, 'Mia', 'sunflower');
       await page.click('[data-home="play"]');
       await page.click('[data-play="quick"]');
       await settleUi(page);
@@ -568,7 +602,6 @@ const SCENARIOS = [
     url: '/',
     steps: async (page) => {
       await demoAt(page, 45);
-      await asPlayer(page, 'Mia', 'sunflower');
       await page.click('[data-home="play"]');
       await page.click('[data-play="quick"]');
       await page.click('[data-side="zombies"]');
@@ -829,7 +862,6 @@ function goOffline(page) {
 
 /** Several players, then back to the pictures with nobody logged in. */
 async function manyPlayers(page, n) {
-  const pics = ['sunflower', 'hotTopic', 'torchwood', 'necromancer', 'kernelPult', 'cowboyZombie', 'mangoPult', 'skeletonArcher', 'cherryBomber', 'desertZombie'];
   await page.evaluate(async ([count, pictures]) => {
     const names = ['Mia', 'Ben', 'Ella', 'Max', 'Sofia', 'Jakub', 'Nina', 'Adam', 'Ema', 'Leo', 'Zoe', 'Tom', 'Lili', 'Oskar'];
     const s = window.__lvt.players;
@@ -1362,7 +1394,6 @@ process.exitCode = await main().catch((error) => {
 async function boardPlayers(page, lukasWins) {
   await page.evaluate(async (mine) => {
     const s = window.__lvt.players;
-    const others = [['Mia', 'hotTopic', 9], ['Ben', 'sunflower', 7], ['Ella', 'necromancer', 7], ['Max', 'kernelPult', 4], ['Sofia', 'cowboyZombie', 2], ['Jakub', 'torchwood', 1], ['Nina', 'mangoPult', 0]];
     for (const [name, pic, wins] of others) {
       const r = await s.create(name, pic, '123');
       if (typeof r !== 'object') throw new Error(`create ${name}: ${r}`);
@@ -1467,7 +1498,6 @@ function progressShots() {
     }],
     // Marketplace: Lukas with coins and a few levels bought (one at the top, gold); a buy caught mid-hop.
     ['market', async (page) => {
-      await marketPlayer(page, 'Lukas', 'peashooter', 'p01', 1650, { peashooter: 10, sunflower: 3, walnutBomb: 1, kernelPult: 6, potatoMine: 2 });
       await page.click('[data-home="marketplace"]');
       await page.waitForSelector('[data-card="peashooter"]');
       await settleUi(page);
@@ -1674,7 +1704,6 @@ function adventureShots() {
       await page.evaluate(() => {
         const lvt = window.__lvt;
         const c = lvt.session.controller;
-        c.select('sunflower');
         c.click({ lane: 1, col: 0 }, null);
         lvt.fastForward(30 * 6);
         c.select('peashooter');
@@ -1696,7 +1725,6 @@ function adventureShots() {
           s.players.plants.energy = Math.max(s.players.plants.energy, 300);
           c.select(card); c.click({ lane, col }, null); lvt.fastForward(2);
         };
-        plant('sunflower', 1, 0); plant('sunflower', 3, 0);
         ff(6);
         for (const lane of [0, 1, 2, 3, 4]) { ff(6); plant('peashooter', lane, 2); }
         ff(4);
@@ -1760,13 +1788,11 @@ function adventureShots() {
       await page.click('[data-screen="pause"] [data-action="quit"]');
       await settleUi(page);
     }],
-    // p1-2: the Sunflower's first payout: the counter pulses big and golden, once.
     ['tutorial-sun-pays', async (page) => {
       await inLevel(page, 'plants', starsUpTo('plants', [3]), [], 'p1-2', ['p1-2.sun-card', 'p1-2.sun-tile', 'p1-2.pea-card', 'p1-2.pea-tile']);
       await page.evaluate(() => {
         const lvt = window.__lvt;
         const c = lvt.session.controller;
-        c.select('sunflower'); c.click({ lane: 1, col: 0 }, null); lvt.fastForward(1);
         c.select('peashooter'); c.click({ lane: 1, col: 1 }, null); lvt.fastForward(1);
         while (c.tutorial.sunPulse.value === 0) lvt.fastForward(1);
       });

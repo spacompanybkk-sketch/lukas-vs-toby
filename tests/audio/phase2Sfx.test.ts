@@ -18,6 +18,7 @@ const LONG: SfxName[] = ['megaMower', 'boneStorm', 'thunderbolt', 'meteor'];
 const BOSS: SfxName[] = [
   'titanRoar', 'titanDefeat', 'oakCreak', 'oakDefeat', 'howlerHowl', 'howlerDefeat', 'melonCrack', 'melonDefeat',
   'pharaohCall', 'pharaohDefeat', 'cactusCreak', 'cactusDefeat', 'yetiRoar', 'yetiDefeat', 'glowcapPuff', 'glowcapDefeat',
+  'kingRoar', 'kingDefeat',
 ];
 /** Any boss's strike: checked in bossLooks.test.ts. */
 const STRIKE: SfxName[] = ['strikeWindup', 'strikeImpact'];

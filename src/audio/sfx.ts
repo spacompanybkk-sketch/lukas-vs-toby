@@ -28,6 +28,8 @@ export type SfxName = 'place' | 'spawnZombie' | 'pea' | 'brainThrow' | 'hit' | '
   | 'pharaohCall' | 'pharaohDefeat' | 'cactusCreak' | 'cactusDefeat'
   // step 4: the Tundra's and the Meadow's last bosses, two each as above
   | 'yetiRoar' | 'yetiDefeat' | 'glowcapPuff' | 'glowcapDefeat'
+  // step 5: the Citadel's finale boss, two as above
+  | 'kingRoar' | 'kingDefeat'
   // worlds machinery: any boss's strike (its warning, its blow)
   | 'strikeWindup' | 'strikeImpact'
   // Versus on two devices: an invite arriving
@@ -907,6 +909,59 @@ function glowcapDefeat(v: Voice, t: number, p: number): void {
 }
 
 /**
+ * The Zombie King's call: three brassy fanfare blasts (a lowpassed square, "ta-ta-TAAA", stepping up) and under the last a
+ * big royal "rooar" (two detuned saws sliding down through a slow vowel filter), with a chime of crystal on top. Pompous
+ * and goofy, not scary.
+ */
+function kingRoar(v: Voice, t: number, p: number): void {
+  [[196, 0], [196, 0.14], [262, 0.28]].forEach(([f, off], i) => {
+    tone(v, {
+      type: 'square', freq: (f as number) * p, at: t + (off as number), attack: 0.012, peak: 0.16, hold: i === 2 ? 0.34 : 0.05, decay: i === 2 ? 0.3 : 0.06,
+      lowpass: 1500,
+    });
+  });
+  const vowel = filter(v, 'bandpass', 380, 2.2);
+  vowel.frequency.setValueAtTime(380, t + 0.25);
+  vowel.frequency.linearRampToValueAtTime(760, t + 0.5);
+  vowel.frequency.linearRampToValueAtTime(340, t + 0.95);
+  const env = envelope(v, t + 0.25, 0.06, 0.3, 0.45, 0.3);
+  const saws = [1, 1.018].map((detune) => {
+    const o = v.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(130 * p * detune, t + 0.25);
+    o.frequency.exponentialRampToValueAtTime(62 * p * detune, t + 1.0);
+    o.connect(vowel);
+    v.play(o, t + 0.25, env.end);
+    return o;
+  });
+  vibrato(v, saws.map((o) => o.frequency), 5.5, 5 * p, t + 0.25, 0.1, env.end);
+  vowel.connect(env.gain);
+  env.gain.connect(v.input);
+  [2093, 2637, 3136].forEach((f, i) => {
+    tone(v, { type: 'triangle', freq: f * p, at: t + 0.3 + i * 0.07, attack: 0.003, peak: 0.06, decay: 0.2 });
+  });
+}
+
+/**
+ * The Zombie King beaten: a sad trombone "wah-wah-wahhh" (a lowpassed saw sliding down three times), the crown
+ * crystals bursting in a shower of glassy chimes tumbling down, and its sceptre clunking to the floor.
+ */
+function kingDefeat(v: Voice, t: number, p: number): void {
+  [[247, 0], [220, 0.28], [185, 0.56]].forEach(([f, off], i) => {
+    const last = i === 2;
+    tone(v, {
+      type: 'sawtooth', freq: (f as number) * p, to: (f as number) * 0.78 * p, glide: last ? 0.5 : 0.2, at: t + (off as number), attack: 0.03, peak: 0.16,
+      hold: last ? 0.3 : 0.08, decay: last ? 0.3 : 0.1, lowpass: 800,
+    });
+  });
+  [3136, 2637, 2349, 1976, 1760, 1568].forEach((f, i) => {
+    tone(v, { type: 'triangle', freq: f * p, at: t + 0.95 + i * 0.05, attack: 0.002, peak: 0.1 - i * 0.01, decay: 0.14 });
+  });
+  noise(v, { at: t + 0.95, attack: 0.01, peak: 0.12, hold: 0.04, decay: 0.2, filter: 'highpass', freq: 4200, to: 2400, glide: 0.25 });
+  tone(v, { type: 'sine', freq: 140 * p, to: 55 * p, glide: 0.1, at: t + 1.0, attack: 0.003, peak: 0.34, decay: 0.16 });
+}
+
+/**
  * A boss's strike is coming: a warning "woo-woo" (a square wave stepping up and down twice, soft
  * and filtered) and a rising whistle, like something about to fall on the marked tiles.
  */
@@ -933,7 +988,7 @@ export const SFX: Record<SfxName, Recipe> = {
   mineArm, mineBoom, fuse, cherryBoom, squash, grow, miss, heroReady, megaMower, boneStorm, spellReady,
   thunderbolt, vines, sunShower, healingRain, rockWall, meteor, fog, brainFeast, frenzy, graveRise,
   titanRoar, titanDefeat, oakCreak, oakDefeat, howlerHowl, howlerDefeat, melonCrack, melonDefeat, pharaohCall, pharaohDefeat, cactusCreak, cactusDefeat,
-  yetiRoar, yetiDefeat, glowcapPuff, glowcapDefeat, strikeWindup, strikeImpact,
+  yetiRoar, yetiDefeat, glowcapPuff, glowcapDefeat, kingRoar, kingDefeat, strikeWindup, strikeImpact,
   chime,
 };
 

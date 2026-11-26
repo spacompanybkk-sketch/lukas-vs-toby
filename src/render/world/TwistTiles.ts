@@ -228,6 +228,9 @@ const LAVA_FRAGMENT = /* glsl */ `
   }
 `;
 
+/** The lava tiles' colours (CSS hex, before the glow's multiplier): the deep red, the hot orange, the white-hot yellow. */
+export const LAVA_COLORS = { deep: '#C4280A', hot: '#FF7A1A', white: '#FFD23F' } as const;
+
 /** Lava lies just above the ground, like ice. */
 const LAVA_Y = 0.006;
 
@@ -279,9 +282,9 @@ export class TwistTiles {
       uniforms: {
         uTime: this.time,
         // Scene colours: the hot parts sit well over the bloom threshold.
-        uDeep: { value: new Color('#C4280A').multiplyScalar(1.1) },
-        uHot: { value: new Color('#FF7A1A').multiplyScalar(4) },
-        uWhite: { value: new Color('#FFD23F').multiplyScalar(2.6) },
+        uDeep: { value: new Color(LAVA_COLORS.deep).multiplyScalar(1.1) },
+        uHot: { value: new Color(LAVA_COLORS.hot).multiplyScalar(4) },
+        uWhite: { value: new Color(LAVA_COLORS.white).multiplyScalar(2.6) },
       },
     });
     const rock = new MeshStandardMaterial(MATTE_PLASTIC);

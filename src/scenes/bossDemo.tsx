@@ -30,11 +30,11 @@ import { BALANCE, type Balance } from '../data/balance';
 // the real lawn, with the clock and the boss bar over it (no tray, no sound). For judging the
 // bosses by eye and for the screenshot tool.
 //
-//   ?scene=boss-demo&boss=brainTitan|elderOak|moonHowler|frostMelon|sandPharaoh|cactusKing|yeti|glowcap
+//   ?scene=boss-demo&boss=brainTitan|elderOak|moonHowler|frostMelon|sandPharaoh|cactusKing|yeti|glowcap|zombieKing|kingSunflower
 //                                               which boss (default the Brain Titan); the world-2,
-//                                               world-3 and world-4 bosses fight in their own world (the
+//                                               world-3, world-4 and world-5 bosses fight in their own world (the
 //                                               Meadow's fog, the Tundra's ice and snow, the Desert's
-//                                               rocks and dust) with their demo table
+//                                               rocks and dust, the Citadel's lava) with their demo table
 //   &world=<key>                                another world's look (the boss's lawn twist stays)
 //   &table=shipped                              the shipped `Balance.bosses` numbers, not the demo's own row
 //   &strike=stun|blind|burn|none                a test-only Titan that strikes first (tiles at 3–5 s,

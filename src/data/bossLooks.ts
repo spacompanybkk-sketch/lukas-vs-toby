@@ -36,6 +36,11 @@ export interface BossShows {
    * Glowcap's, handled like `bark` and `ice`).
    */
   shield: 'dome' | 'moon' | 'bark' | 'ice' | 'sand' | 'snow' | 'cap';
+  /**
+   * A `dome` shield's own glass, where the shipped pale blue would not do: the glass and its edges (hex) and the
+   * glass's opacity (the Zombie King's crystal dome, purple like the crypt's crystals). Left out: the Titan's blue glass.
+   */
+  domeTint?: { glass: string; edge: string; opacity: number };
   /** The chips that fly off its shut `bark` plates, and the ring thrown as they go up (hex): left out, walnut bark. */
   plateChips?: readonly string[];
   /**
@@ -47,9 +52,11 @@ export interface BossShows {
   eyes: 'still' | 'follow';
   /**
    * How a strike's blow lands: a boulder drops on each warned tile (the warning tiles show it
-   * hanging over them, coming lower as the blow nears). Left out: rings and sparkles only.
+   * hanging over them, coming lower as the blow nears), or lava pours on it (`pour`: a stream of lava
+   * hangs over each warned tile and comes down with the blow, which leaves a splash that goes in a moment).
+   * Left out: rings and sparkles only.
    */
-  strikeBlow?: 'boulder';
+  strikeBlow?: 'boulder' | 'pour';
   /**
    * The move it makes through a strike's wind-up, drawn out to end with the blow (a one-shot clip
    * slowed to fit, a looping one held). Left out: no move (the Titan's test-only strike).
@@ -59,6 +66,12 @@ export interface BossShows {
   strikeParts?: readonly string[];
   /** Model parts (built hidden) shown from phase 2 on, after its first shield mark. */
   phaseParts?: readonly string[];
+  /**
+   * Model parts (built hidden) shown from each phase on: index 0 from phase 1, index 1 from phase 2 (after its first shield
+   * mark), and so on, each list including the earlier ones' (the Zombie King's crown lights at the first mark, its cape burns
+   * at the second). Set instead of `phaseParts`, never with it.
+   */
+  phasePartsBy?: readonly (readonly string[])[];
   /** A `shards` defeat's colours (hex). */
   shards?: readonly string[];
   /**
@@ -378,12 +391,55 @@ const OLDER_LOOKS: Record<Exclude<BossKey, 'zombieKing' | 'kingSunflower'>, Boss
   },
 };
 
-/**
- * Every boss's look. The world-5 rows are STUBS (worlds-5 plan Task 1): the Yeti's and the Glowcap's looks
- * and sounds until Task 2 gives the Zombie King and the King Sunflower their own.
- */
+/** The worlds-5 plan Task 2 rows: the Dark Citadel's finale boss (King Sunflower's row follows in its own commit). */
+const WORLD5_LOOKS: Record<'zombieKing', BossLook> = {
+  zombieKing: {
+    // The model is a unit's voxels, a little bigger than the Yeti.
+    scale: 3.2,
+    // A green head under a gold band and a crown of purple crystals (the crypt's), a brow, a grin with a gap.
+    face: [
+      [1, 0, 2, 4, '#7133E8'],
+      [1.5, 0, 1, 1, '#A879FF'],
+      [4, 0, 4, 3, '#A879FF'],
+      [4.5, 0, 3, 1, '#C9A6FF'],
+      [9, 0, 2, 4, '#7133E8'],
+      [9.5, 0, 1, 1, '#A879FF'],
+      [0, 4, 12, 2, '#FFC83D'],
+      [0, 4, 12, 1, '#F0A21E'],
+      [5, 4, 2, 1, '#FF3B3B'],
+      [1, 6, 10, 6, '#9ACD8A'],
+      [1, 6, 10, 1, '#4B2A8F'],
+      [2, 7, 3, 3, 'eye'],
+      [7, 8, 2, 2, 'eye'],
+      [3, 10, 6, 1, '#3B1530'],
+      [4, 10, 1, 1, '#FFF7E3'],
+      [7, 10, 1, 1, '#FFF7E3'],
+    ],
+    bar: { fill: '#7B4BD6', hi: '#A879FF' },
+    call: 'kingRoar',
+    defeat: 'kingDefeat',
+    fx: {
+      roar: 'cheer', summon: 'ring', shield: 'dome', defeat: 'shards', eyes: 'still',
+      // The crystal dome: the shipped glass in the crypt's crystal purple, thick enough to show on the dark Citadel.
+      domeTint: { glass: '#B58CFF', edge: '#7133E8', opacity: 0.26 },
+      // The lava pour: both arms and the sceptre thrown up, shaking, through the strike's wind-up.
+      strike: 'shoot',
+      strikeBlow: 'pour',
+      // The crown blazes from the first shield mark, the cape burns from the second (Ruling 5).
+      phasePartsBy: [[], ['crownGlow'], ['crownGlow', 'capeFire']],
+      // Its crown crystals and its cape's gold hem break off: purple, gold and deep violet chips.
+      shards: ['#7133E8', '#A879FF', '#FFC83D', '#6A35C9', '#C9A6FF'],
+      slamRise: 1.5,
+      // The lava pour's tiles: deep violet smoke (a crawling dither) inside a cream outline. Not the red of a slam's tiles,
+      // and far from the lava's own orange and red, so a warned tile on lava is not taken for lava. The pour lands in hot orange.
+      strikeWarnings: { burn: { fill: '#3B1170', frame: '#FFF1C9', opacity: 0.9, dither: true, blow: '#FF8A1F' } },
+    },
+  },
+};
+
+/** Every boss's look. King Sunflower's row is a STUB (worlds-5 plan Task 1): the Glowcap's look and sounds until its own commit. */
 export const BOSS_LOOK: Record<BossKey, BossLook> = {
   ...OLDER_LOOKS,
-  zombieKing: OLDER_LOOKS.yeti,
+  ...WORLD5_LOOKS,
   kingSunflower: OLDER_LOOKS.glowcap,
 };

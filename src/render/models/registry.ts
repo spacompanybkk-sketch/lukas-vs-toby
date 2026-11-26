@@ -7,6 +7,7 @@ import { glowcap } from './bosses/glowcap';
 import { moonHowler } from './bosses/moonHowler';
 import { sandPharaoh } from './bosses/sandPharaoh';
 import { yeti } from './bosses/yeti';
+import { zombieKing } from './bosses/zombieKing';
 import type { BossKey } from '../../sim/types';
 import type { ModelDef } from '../voxel/types';
 import { avocadoBunker } from './plants/avocadoBunker';
@@ -79,8 +80,8 @@ export const BOSS_MODELS: Readonly<Record<BossKey, ModelDef>> = {
   cactusKing,
   yeti,
   glowcap,
-  // Stand-ins until worlds-5 Task 2 builds the real models: the Yeti's and the Glowcap's, under the new keys.
-  zombieKing: { ...yeti, key: 'zombieKing' },
+  zombieKing,
+  // STUB (worlds-5 plan Task 1): the Glowcap's model under its own key until King Sunflower's commit.
   kingSunflower: { ...glowcap, key: 'kingSunflower' },
 };
 

@@ -7,6 +7,7 @@ import { BOSS_HALF_WIDTH, COLS, LANES, TICKS_PER_SECOND } from '../../sim/types'
 import type { BossKey, SimEvent, SimState, StatusKind, Unit, UnitKey } from '../../sim/types';
 import type { Effects } from '../fx/Effects';
 import { makeProjectile } from '../models/props';
+import { glowMaterial } from '../fx/glow';
 import { PALETTE } from '../palette';
 import { BoxBatch } from '../world/boxes';
 import type { Feel } from './types';
@@ -117,6 +118,19 @@ const WARM_FRAMES = 3;
 /** The shield plates each plate show slides in: bark (`barkL`, `barkR`) or ice (`iceL`, `iceR`). */
 const PLATES = { bark: ['barkL', 'barkR'], ice: ['iceL', 'iceR'], cap: ['capL', 'capR'] } as const;
 /**
+ * The lava pour (`strikeBlow: 'pour'`): a stream of lava hangs over each warned tile and comes down with the blow, which
+ * leaves a splash on the tile for `POUR_SPLASH_SECONDS`. The splash is a spiky crown of drops standing a third of a tile high
+ * with the tile showing between them, in a lighter, yellower molten colour than the lava tiles' own (`LAVA_COLORS` in
+ * TwistTiles), so a splash is never taken for a lava tile. One of each for every tile of a lane.
+ */
+export const POUR_COLORS = { stream: '#FF6A10', core: '#FFF0A0', drop: '#FF8A1F', splash: '#FFB03B', spark: '#FFE27A' } as const;
+const POUR_HEIGHT = 3.2;
+const POUR_POOL = COLS;
+export const POUR_SPLASH_SECONDS = 0.9;
+const POUR_GLOW = 2;
+/** The hot drops thrown up where a lava pour lands. */
+const POUR_DROPS = [hex(POUR_COLORS.stream), hex(POUR_COLORS.drop), hex(POUR_COLORS.splash), hex(POUR_COLORS.spark)];
+/**
  * A strike's warning tiles and its blow are tinted by what it leaves: icy blue for a stun, grey for
  * blindness, orange for a burn, white for none (the others in their own shot colours).
  */
@@ -213,6 +227,16 @@ export class BossFx {
   private boulderRingGeometry: ReturnType<BoxBatch['build']> | null = null;
   private boulderRingMaterial: MeshBasicMaterial | null = null;
   private readonly boulderRings: Mesh[] = [];
+  /** The lava pour (`fx.strikeBlow: 'pour'`), made when a boss with it comes on: a stream over each warned tile, a splash after the blow. */
+  private strikePour = false;
+  private pourStreamGeometry: ReturnType<BoxBatch['build']> | null = null;
+  private pourSplashGeometry: ReturnType<BoxBatch['build']> | null = null;
+  private pourMaterial: MeshStandardMaterial | null = null;
+  private readonly pourStreams: Mesh[] = [];
+  private readonly pourSplashes: Mesh[] = [];
+  /** Seconds the splash has left (0: none showing), and the tick of the step it landed in (a state from before it puts it out). */
+  private splashLeft = 0;
+  private lastTick = 0;
   private domeOn = false;
   /** The sand shield's swirl (made once, when a boss with `shield: 'sand'` comes on): three layers of pixels. */
   private sandRing: Group | null = null;
@@ -225,13 +249,18 @@ export class BossFx {
   private plateL = 'barkL';
   private plateR = 'barkR';
   private plateChips: number[] = BARK;
-  /** The dome's spark colour (blue glass or moonlight). */
+  /** The dome's spark colour (blue glass or moonlight), and whether the glass is the look's own tint (`fx.domeTint`). */
   private domeSpark = DOME_SPARK;
+  private domeTinted = false;
   /** The boss's parts that blink through a strike's wind-up (`fx.strikeParts`), found once on `enter`. */
   private readonly strikeParts: Object3D[] = [];
   /** Its parts shown from phase 2 on (`fx.phaseParts`), and whether they show. */
   private readonly phaseParts: Object3D[] = [];
   private phaseShown = false;
+  /** Its parts by phase (`fx.phasePartsBy`): every part named in any list, each phase's names, and the phase now drawn (−1: none yet). */
+  private readonly phaseByParts: { name: string; part: Object3D }[] = [];
+  private phaseByLists: readonly (readonly string[])[] = [];
+  private phaseAt = -1;
   /** A `shards` defeat's colours (`fx.shards`). */
   private readonly shardColors: number[] = [];
   /** What the units a boss with `fx.summonLook` summons wear (made on its first summon), and who wears each. */
@@ -344,6 +373,7 @@ export class BossFx {
    */
   private prebuild(look: BossLook): void {
     if (look.fx.strikeBlow === 'boulder') this.growBoulders(BOULDER_POOL);
+    if (look.fx.strikeBlow === 'pour') this.growPour();
     const dress = look.fx.summonLook;
     if (dress !== undefined) {
       let have = 0;
@@ -398,7 +428,11 @@ export class BossFx {
     if (this.sandMaterial !== null) for (const g of this.sandGeometries) pairs.push([g, this.sandMaterial]);
     // The snow fort's glass and its edges, and the pieces of the model that first show mid-fight (its shield's
     // plates, its strike's and its phase's parts: the Glowcap's shells and lit spots, the Yeti's breath).
-    if (this.boss !== null && lookOf(this.boss.key).fx.shield === 'snow') pairs.push([this.domeGeometry, this.domeMaterial], [this.edgeGeometry, this.edgeMaterial]);
+    if (this.boss !== null && (lookOf(this.boss.key).fx.shield === 'snow' || lookOf(this.boss.key).fx.domeTint !== undefined)) {
+      pairs.push([this.domeGeometry, this.domeMaterial], [this.edgeGeometry, this.edgeMaterial]);
+    }
+    // The lava pour's stream and splash, which first show at its first strike.
+    if (this.pourStreamGeometry !== null) pairs.push([this.pourStreamGeometry, this.pourMaterial as Material], [this.pourSplashGeometry as ReturnType<BoxBatch['build']>, this.pourMaterial as Material]);
     if (this.boss !== null) this.hiddenPieces(this.boss, pairs);
     for (const [geometry, material] of pairs) {
       const mesh = new Mesh(geometry, material);
@@ -421,12 +455,13 @@ export class BossFx {
 
   /**
    * The meshes of the boss's parts that are built hidden and shown mid-fight, as geometry-and-material pairs
-   * (its shield plates other than a dome, `fx.strikeParts`, `fx.phaseParts`), for the warm-up: their glow materials
+   * (its shield plates other than a dome, `fx.strikeParts`, `fx.phaseParts`, `fx.phasePartsBy`), for the warm-up: their glow materials
    * and buffers would otherwise reach the GPU on the first shield, strike or phase.
    */
   private hiddenPieces(view: UnitView, pairs: [BufferGeometry, Material][]): void {
     const shows = lookOf(view.key).fx;
-    const names: string[] = [...(shows.strikeParts ?? []), ...(shows.phaseParts ?? [])];
+    // (A part named in several phases' lists is drawn once.)
+    const names: string[] = [...new Set([...(shows.strikeParts ?? []), ...(shows.phaseParts ?? []), ...(shows.phasePartsBy ?? []).flat()])];
     if (shows.shield === 'cap') names.push(...PLATES.cap);
     for (const name of names) {
       view.model.root.getObjectByName(name)?.traverse((o) => {
@@ -476,6 +511,11 @@ export class BossFx {
       this.phaseShown = angry;
       for (let i = 0; i < this.phaseParts.length; i++) (this.phaseParts[i] as Object3D).visible = angry;
     }
+    // Per-phase parts (the King's crown and cape): each phase draws exactly its own list, whichever phase it was in before.
+    if (this.phaseByParts.length > 0 && u.phase !== this.phaseAt) this.showPhaseParts(u.phase);
+    // A state from before the last one (a restored match): the lava splash of the pour that had just landed goes with it.
+    if (state.tick < this.lastTick) this.hideSplash();
+    this.lastTick = state.tick;
     if (shows.eyes === 'follow') this.lookAt(view, u, state);
   }
 
@@ -491,7 +531,7 @@ export class BossFx {
       const p = patternsOf(this.balance.bosses[u.key as BossKey], u.phase)[u.pattern];
       const strike = p !== undefined && p.kind === 'strike' ? p : null;
       const windup = strike === null ? 0 : strike.windupSeconds;
-      this.showStrike(e.tiles, warningOf(u.key as BossKey, strike?.status?.kind ?? 'none'), windup, windup, lookOf(u.key).fx.strikeBlow === 'boulder');
+      this.showStrike(e.tiles, warningOf(u.key as BossKey, strike?.status?.kind ?? 'none'), windup, windup, lookOf(u.key).fx.strikeBlow);
       const boss = this.boss;
       if (boss !== null && boss.id === e.unitId) this.strikeMove(boss, windup);
       return;
@@ -503,7 +543,10 @@ export class BossFx {
     }
     this.hideStrike();
     const tint = this.strikeTint;
-    const boulders = u !== undefined && Object.hasOwn(BOSS_HALF_WIDTH, u.key) ? lookOf(u.key).fx.strikeBlow === 'boulder' : this.strikeBoulders;
+    const own = u !== undefined && Object.hasOwn(BOSS_HALF_WIDTH, u.key) ? lookOf(u.key).fx : null;
+    const boulders = own !== null ? own.strikeBlow === 'boulder' : this.strikeBoulders;
+    const pour = own !== null ? own.strikeBlow === 'pour' : this.strikePour;
+    if (pour) this.landPour(e.tiles, state.tick);
     for (let i = 0; i < e.tiles.length; i++) {
       const t = e.tiles[i] as { lane: number; col: number };
       v1.set(t.col + 0.5, 0, t.lane + 0.5);
@@ -514,12 +557,16 @@ export class BossFx {
         this.fx.debris(v1, BOULDER_ROCK, 4);
         v1.y = 0.3;
         this.fx.burst(v1, BOULDER_ROCK, 10, 2.2);
+      } else if (pour) {
+        // Lava has come down on the tile: a burst of hot drops (the splash itself stays a moment).
+        v1.y = 0.2;
+        this.fx.burst(v1, POUR_DROPS, 8, 2);
       } else if (e.tiles.length <= 8 || i % 2 === 0) {
         // A lane-wide blow throws sparkles on every other tile only: the rings carry it.
         this.fx.burst(v1, [tint, tint, 0xffffff], 6, 1.8);
       }
     }
-    this.onFeel(boulders ? { shake: 0.8, hitStop: 0.07 } : { shake: 0.6, hitStop: 0.05 });
+    this.onFeel(boulders ? { shake: 0.8, hitStop: 0.07 } : pour ? { shake: 0.7, hitStop: 0.06 } : { shake: 0.6, hitStop: 0.05 });
   }
 
   /** A boss's pattern event (`state`: the state after its step, for the slam's own wind-up). */
@@ -734,6 +781,9 @@ export class BossFx {
     // Beaten under the Glowcap's cap: the shells open as it falls, not stay shut over the wreck (the other bosses' plates stay as they were).
     if (this.barkOn && lookOf(view.key).fx.shield === 'cap') this.setBark(view, false);
     this.barkOn = false;
+    // Beaten: its crown goes dark and its cape's fire goes out as it falls; a splash of lava that had just landed goes too.
+    if (this.phaseByParts.length > 0) this.showPhaseParts(-1);
+    this.hideSplash();
     const defeat = lookOf(view.key).fx.defeat;
     if (defeat === 'leaves') {
       // The leaves start to drop at once.
@@ -794,6 +844,7 @@ export class BossFx {
     this.ended = true;
     this.hideTiles();
     this.hideStrike();
+    this.hideSplash();
     for (let i = 0; i < this.marks.length; i++) {
       const m = this.marks[i] as AcornMark;
       m.id = -1;
@@ -845,6 +896,14 @@ export class BossFx {
       }
       // Its tell blinks with them (the Melon's icicle crown).
       for (let i = 0; i < this.strikeParts.length; i++) (this.strikeParts[i] as Object3D).visible = on;
+      // A stream of lava hangs over each tile and comes lower in hard steps (two voxels at a time) as the blow nears.
+      if (this.strikePour) {
+        const high = Math.round((POUR_HEIGHT * Math.min(1, this.strikeLeft / this.strikeTotal)) / (2 * VOXEL)) * 2 * VOXEL;
+        for (let i = 0; i < this.pourStreams.length; i++) {
+          const stream = this.pourStreams[i] as Mesh;
+          if (stream.visible) stream.position.y = 0.02 + high;
+        }
+      }
       // A boulder hangs over each tile and comes lower in hard steps (two voxels at a time) as the blow nears.
       if (this.strikeBoulders) {
         const high = Math.round((BOULDER_HEIGHT * Math.min(1, this.strikeLeft / this.strikeTotal)) / (2 * VOXEL)) * 2 * VOXEL;
@@ -858,6 +917,7 @@ export class BossFx {
       }
     }
     if (this.barkSparkIn > 0) this.barkSparkIn -= dt;
+    if (this.splashLeft > 0) this.updateSplash(dt);
     if (this.dressed.length > 0) this.updateDressed();
     for (let i = 0; i < this.marks.length; i++) {
       const m = this.marks[i] as AcornMark;
@@ -945,6 +1005,10 @@ export class BossFx {
     this.boulderMaterial?.dispose();
     this.boulderRingGeometry?.dispose();
     this.boulderRingMaterial?.dispose();
+    for (const m of [...this.pourStreams, ...this.pourSplashes]) m.removeFromParent();
+    this.pourStreamGeometry?.dispose();
+    this.pourSplashGeometry?.dispose();
+    this.pourMaterial?.dispose();
     this.boss = null;
   }
 
@@ -968,14 +1032,17 @@ export class BossFx {
     const shows = look.fx;
     const moon = shows.shield === 'moon';
     const snow = shows.shield === 'snow';
-    const glass = moon ? MOON_COLOR : snow ? SNOW_COLOR : DOME_COLOR;
+    // A dome's own tint (the King's crystal glass) wins over the shipped glass.
+    const tint = shows.shield === 'dome' ? shows.domeTint : undefined;
+    this.domeTinted = tint !== undefined;
+    const glass = tint !== undefined ? tint.glass : moon ? MOON_COLOR : snow ? SNOW_COLOR : DOME_COLOR;
     this.domeMaterial.color.set(glass);
     this.domeMaterial.emissive.set(glass);
     this.domeMaterial.emissiveIntensity = moon ? MOON_GLOW : 0.15;
-    this.domeMaterial.opacity = snow ? SNOW_OPACITY : DOME_OPACITY;
-    this.edgeMaterial.color.set(snow ? SNOW_EDGE : glass);
+    this.domeMaterial.opacity = tint !== undefined ? tint.opacity : snow ? SNOW_OPACITY : DOME_OPACITY;
+    this.edgeMaterial.color.set(tint !== undefined ? tint.edge : snow ? SNOW_EDGE : glass);
     if (moon) this.edgeMaterial.color.multiplyScalar(MOON_EDGE_GLOW);
-    this.domeSpark = moon ? MOON_SPARK : snow ? hex(SNOW_COLOR) : DOME_SPARK;
+    this.domeSpark = tint !== undefined ? hex(tint.glass) : moon ? MOON_SPARK : snow ? hex(SNOW_COLOR) : DOME_SPARK;
     const ice = shows.shield === 'ice';
     const cap = shows.shield === 'cap';
     [this.plateL, this.plateR] = ice ? PLATES.ice : cap ? PLATES.cap : PLATES.bark;
@@ -1004,6 +1071,16 @@ export class BossFx {
         this.phaseParts.push(part);
       }
     }
+    this.phaseByParts.length = 0;
+    this.phaseByLists = shows.phasePartsBy ?? [];
+    this.phaseAt = -1;
+    for (const name of new Set(this.phaseByLists.flat())) {
+      const part = view.model.root.getObjectByName(name);
+      if (part) {
+        part.visible = false;
+        this.phaseByParts.push({ name, part });
+      }
+    }
     this.shardColors.length = 0;
     for (const c of shows.shards ?? []) this.shardColors.push(hex(c));
     if (this.shardColors.length === 0) this.shardColors.push(0xffffff);
@@ -1015,6 +1092,7 @@ export class BossFx {
     if (shield === 'ice') return ICE[1] as number;
     if (shield === 'snow') return hex(SNOW_EDGE);
     if (shield === 'sand') return SAND[1] as number;
+    if (shield === 'dome' && this.domeTinted) return this.domeSpark;
     return shield === 'moon' ? MOON_SPARK : DOME_SPARK;
   }
 
@@ -1118,7 +1196,7 @@ export class BossFx {
       // Joined during the wind-up (or restored into one): the warning and the move, timed to the blow.
       const tiles: { lane: number; col: number }[] = [];
       for (const t of u.strikeTiles) tiles.push({ lane: Math.floor(t / COLS), col: t % COLS });
-      this.showStrike(tiles, warningOf(view.key as BossKey, p.status?.kind ?? 'none'), left, p.windupSeconds, lookOf(view.key).fx.strikeBlow === 'boulder');
+      this.showStrike(tiles, warningOf(view.key as BossKey, p.status?.kind ?? 'none'), left, p.windupSeconds, lookOf(view.key).fx.strikeBlow);
       this.strikeMove(view, left);
     }
     this.strikeLeft = left;
@@ -1126,9 +1204,9 @@ export class BossFx {
 
   /**
    * Puts the warning on `tiles` in its colours for `seconds` of the wind-up's `total` (the frames
-   * steady, the fills blinking); with `boulders`, a boulder hangs over each, lower the nearer the blow.
+   * steady, the fills blinking); with `blow` 'boulder' a boulder hangs over each, with 'pour' a stream of lava, lower the nearer the blow.
    */
-  private showStrike(tiles: readonly { lane: number; col: number }[], warning: StrikeWarning, seconds: number, total: number, boulders: boolean): void {
+  private showStrike(tiles: readonly { lane: number; col: number }[], warning: StrikeWarning, seconds: number, total: number, blow: BossLook['fx']['strikeBlow']): void {
     while (this.strikeTiles.length < Math.min(tiles.length, STRIKE_TILES)) {
       const frame = new Mesh(this.frameGeometry, this.strikeFrameMaterial);
       const fill = new Mesh(this.fillGeometry, this.strikeFillMaterial);
@@ -1164,8 +1242,10 @@ export class BossFx {
     this.strikeUsed = n;
     this.strikeLeft = seconds > 0 ? seconds : 0.01;
     this.strikeTotal = Math.max(total, this.strikeLeft);
-    this.strikeBoulders = boulders;
-    if (boulders) this.hangBoulders(tiles, n);
+    this.strikeBoulders = blow === 'boulder';
+    this.strikePour = blow === 'pour';
+    if (blow === 'boulder') this.hangBoulders(tiles, n);
+    if (blow === 'pour') this.hangPour(tiles, n);
   }
 
   /** Boulders (each with its warning ring) up to `n`, made once and kept. */
@@ -1204,6 +1284,84 @@ export class BossFx {
     }
   }
 
+  /** The lava pour's streams and splashes (each one geometry), up to a lane's tiles, made once and kept. */
+  private growPour(): void {
+    this.pourStreamGeometry ??= pourStream();
+    this.pourSplashGeometry ??= pourSplash();
+    this.pourMaterial ??= glowMaterial(POUR_GLOW);
+    while (this.pourStreams.length < POUR_POOL) {
+      const stream = new Mesh(this.pourStreamGeometry, this.pourMaterial);
+      stream.name = 'boss-pour-stream';
+      const splash = new Mesh(this.pourSplashGeometry, this.pourMaterial);
+      splash.name = 'boss-pour-splash';
+      stream.renderOrder = splash.renderOrder = 10;
+      stream.visible = splash.visible = false;
+      this.group.add(stream, splash);
+      this.pourStreams.push(stream);
+      this.pourSplashes.push(splash);
+    }
+  }
+
+  /** A stream of lava over each of the first `n` of `tiles`, its foot over the tile (coming lower with the blow, see `update`). */
+  private hangPour(tiles: readonly { lane: number; col: number }[], n: number): void {
+    this.growPour();
+    for (let i = 0; i < this.pourStreams.length; i++) {
+      const stream = this.pourStreams[i] as Mesh;
+      const t = tiles[i];
+      stream.visible = i < n && t !== undefined;
+      if (stream.visible && t !== undefined) stream.position.set(t.col + 0.5, 0.02 + POUR_HEIGHT, t.lane + 0.5);
+    }
+  }
+
+  /** The pour lands: a splash stands on each of its tiles for `POUR_SPLASH_SECONDS`, from the step of tick `tick`. */
+  private landPour(tiles: readonly { lane: number; col: number }[], tick: number): void {
+    this.growPour();
+    for (let i = 0; i < this.pourSplashes.length; i++) {
+      const splash = this.pourSplashes[i] as Mesh;
+      const t = tiles[i];
+      splash.visible = t !== undefined;
+      if (t !== undefined) {
+        splash.position.set(t.col + 0.5, 0.02, t.lane + 0.5);
+        splash.scale.setScalar(0.4);
+      }
+    }
+    this.splashLeft = POUR_SPLASH_SECONDS;
+    this.lastTick = tick;
+  }
+
+  /** The splashes spring up in two hard steps, stay, then sink away over the last third of their time. */
+  private updateSplash(dt: number): void {
+    this.splashLeft -= dt;
+    if (this.splashLeft <= 0) {
+      this.hideSplash();
+      return;
+    }
+    const age = POUR_SPLASH_SECONDS - this.splashLeft;
+    const grow = age < 0.06 ? 0.7 : 1;
+    const sink = this.splashLeft < POUR_SPLASH_SECONDS / 3 ? this.splashLeft / (POUR_SPLASH_SECONDS / 3) : 1;
+    for (let i = 0; i < this.pourSplashes.length; i++) {
+      const splash = this.pourSplashes[i] as Mesh;
+      if (!splash.visible) continue;
+      splash.scale.set(grow, grow * sink, grow);
+    }
+  }
+
+  /** Takes every splash off the lawn at once. */
+  private hideSplash(): void {
+    this.splashLeft = 0;
+    for (let i = 0; i < this.pourSplashes.length; i++) (this.pourSplashes[i] as Mesh).visible = false;
+  }
+
+  /** Draws the parts of phase `phase`'s list (`fx.phasePartsBy`: the last list holds for later phases; −1 none) and hides the rest. */
+  private showPhaseParts(phase: number): void {
+    this.phaseAt = phase;
+    const list = phase < 0 ? [] : this.phaseByLists[Math.min(phase, this.phaseByLists.length - 1)] ?? [];
+    for (let i = 0; i < this.phaseByParts.length; i++) {
+      const { name, part } = this.phaseByParts[i] as { name: string; part: Object3D };
+      part.visible = list.includes(name);
+    }
+  }
+
   private hideStrike(): void {
     this.strikeLeft = -1;
     this.strikeUsed = 0;
@@ -1213,6 +1371,7 @@ export class BossFx {
     }
     for (let i = 0; i < this.strikeParts.length; i++) (this.strikeParts[i] as Object3D).visible = false;
     for (let i = 0; i < this.boulders.length; i++) (this.boulders[i] as Mesh).visible = (this.boulderRings[i] as Mesh).visible = false;
+    for (let i = 0; i < this.pourStreams.length; i++) (this.pourStreams[i] as Mesh).visible = false;
   }
 
   /** The blow lands: soil and a ring on each of the three tiles, the camera shakes hard. */
@@ -1380,6 +1539,46 @@ function boulder(): ReturnType<BoxBatch['build']> {
   b.box(-0.3, 3 * v, -0.3, 0.6, 4 * v, 0.6, '#B5482A');
   b.box(-0.22, 7 * v, -0.22, 0.44, 3 * v, 0.44, '#D9662F');
   b.box(-0.12, 10 * v, -0.12, 0.24, 1.5 * v, 0.24, '#F2A04A');
+  return b.build();
+}
+
+/**
+ * A stream of lava, in tiles about the middle of its foot (y = 0) and rising `POUR_HEIGHT`: a thin orange column round a
+ * white-hot core, a fat drop at its foot and a lighter bead on that, so it reads as something pouring down.
+ */
+function pourStream(): ReturnType<BoxBatch['build']> {
+  const b = new BoxBatch();
+  const { stream, core, drop, splash } = POUR_COLORS;
+  b.box(-0.2, 0, -0.2, 0.4, 0.14, 0.4, drop);
+  b.box(-0.13, 0.14, -0.13, 0.26, 0.14, 0.26, splash);
+  b.box(-0.1, 0.28, -0.1, 0.2, POUR_HEIGHT - 0.28, 0.2, stream);
+  b.box(-0.04, 0.28, -0.04, 0.08, POUR_HEIGHT - 0.28, 0.08, core);
+  // A few beads running down it.
+  b.box(0.1, 0.9, -0.06, 0.1, 0.16, 0.12, drop);
+  b.box(-0.2, 1.7, -0.06, 0.1, 0.16, 0.12, drop);
+  b.box(0.1, 2.5, -0.06, 0.1, 0.16, 0.12, drop);
+  return b.build();
+}
+
+/**
+ * A lava splash, in tiles about the middle of the tile it landed on (y = 0): a low mound and a spiky crown of eight drops
+ * of different heights standing round it (up to a third of a tile), a few more flung above them, and the tile showing between
+ * them. Not a flat pool: the lava tiles are flat.
+ */
+function pourSplash(): ReturnType<BoxBatch['build']> {
+  const b = new BoxBatch();
+  const { drop, splash, spark } = POUR_COLORS;
+  b.box(-0.18, 0, -0.18, 0.36, 0.09, 0.36, drop);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const h = 0.16 + (i % 3) * 0.08;
+    const r = 0.27;
+    b.box(Math.cos(a) * r - 0.05, 0, Math.sin(a) * r - 0.05, 0.1, h, 0.1, i % 2 === 0 ? splash : drop);
+    b.box(Math.cos(a) * r - 0.03, h, Math.sin(a) * r - 0.03, 0.06, 0.05, 0.06, spark);
+  }
+  b.box(-0.04, 0.09, -0.04, 0.08, 0.2, 0.08, splash);
+  b.box(-0.2, 0.34, 0.06, 0.06, 0.06, 0.06, spark);
+  b.box(0.12, 0.38, -0.16, 0.06, 0.06, 0.06, spark);
   return b.build();
 }
 

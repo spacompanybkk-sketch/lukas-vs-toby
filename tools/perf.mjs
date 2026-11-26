@@ -33,6 +33,8 @@
 //   --scenes=cactus                         the Cactus King's boss demo in the Desert (rocks, dust), opt-in
 //   --scenes=yeti                           the Yeti's boss demo on the Tundra's ice lanes under the snow, opt-in
 //   --scenes=glowcap                        the Glowcap's boss demo in the Meadow's fog with fireflies, opt-in
+//   --scenes=zombieKing,zombieKing3         the Zombie King's boss demo over the Citadel's lava (glow, embers, smoke): its first dome,
+//                                           crown and lava pour; then its second dome, burning cape and lane pour, opt-in
 //   --scenes=howler-p2-8,meadow-p2-7        the real game: p2-8's Howler fight with a full garden, and
 //                                           p2-7 (a busy Meadow survive level: full garden, its waves
 //                                           and flags walking, nobody dying), opt-in
@@ -82,6 +84,9 @@ const SCENES = [
   // lanes under the snow, the Glowcap in the fog with fireflies.
   { name: 'yeti', query: 'scene=boss-demo&boss=yeti&seed=1', setup: 'yeti', optIn: true },
   { name: 'glowcap', query: 'scene=boss-demo&boss=glowcap&seed=1', setup: 'glowcap', optIn: true },
+  // Step 5 Task 2 (opt-in): the Citadel's finale boss fight (its boss demo): the King over the lava.
+  { name: 'zombieKing', query: 'scene=boss-demo&boss=zombieKing&seed=1', setup: 'zombieKing', optIn: true },
+  { name: 'zombieKing3', query: 'scene=boss-demo&boss=zombieKing&seed=1', setup: 'zombieKing3', optIn: true },
   // Step 2 Task 9 (opt-in): the real Meadow levels, the Howler's fight and a busy survive level.
   { name: 'howler-p2-8', query: '', setup: 'howlerLevel', optIn: true },
   { name: 'meadow-p2-7', query: '', setup: 'meadowBusy', optIn: true },
@@ -142,13 +147,11 @@ const GAME_SETUPS = {
     await page.waitForFunction(() => window.__lvt.session?.live === true, null, { timeout: 60_000 });
     await page.waitForSelector('[data-banner]', { state: 'detached', timeout: 30_000 });
   },
-  /** Plants on lanes 0–4, columns 0–5 (Sunflowers at the back, then the level's shooters and walls). */
   async garden(page) {
     await page.evaluate(() => {
       const lvt = window.__lvt;
       const c = lvt.session.controller;
       const s = c.match.state;
-      const kinds = ['sunflower', 'peashooter', 'peashooter', 'kernelPult', 'peashooter', 'walnutBomb'];
       for (let col = 0; col < 6; col++) {
         for (let lane = 0; lane < 5; lane++) {
           s.players.plants.energy = 1000;
@@ -425,6 +428,30 @@ const GAME_SETUPS = {
       b.advance(33);
       const s = b.match.state;
       return { units: s.units.length, projectiles: s.projectiles.length, glowcap: s.units.some((u) => u.key === 'glowcap'), fog: s.config.lawn.fog };
+    });
+  },
+  /**
+   * The King demo moved on to 10 s, so what is measured (from about 13 s) holds its first uses: the crystal dome and the crown's blaze
+   * at 16.1 s, the first lava pour winding up at 20.1 s (three streams over three tiles) and landing at 22.1 s (the splashes).
+   */
+  async zombieKing(page) {
+    return page.evaluate(() => {
+      const b = window.__lvt.battle;
+      b.advance(10);
+      const s = b.match.state;
+      return { units: s.units.length, projectiles: s.projectiles.length, king: s.units.some((u) => u.key === 'zombieKing'), lava: s.config.lawn.lava?.tiles.length ?? 0 };
+    });
+  },
+  /**
+   * The King demo moved on to 33 s (from about 36 s: its second dome at 35.6 s, the burning cape, the whole-lane lava pour winding up at
+   * 39.6 s with ten streams and landing at 41.6 s with ten splashes, the Trident Zombies, the garden firing), the heaviest of its fight.
+   */
+  async zombieKing3(page) {
+    return page.evaluate(() => {
+      const b = window.__lvt.battle;
+      b.advance(33);
+      const s = b.match.state;
+      return { units: s.units.length, projectiles: s.projectiles.length, king: s.units.some((u) => u.key === 'zombieKing'), lava: s.config.lawn.lava?.tiles.length ?? 0 };
     });
   },
   /** The Melon demo moved on to 20 s (its second barrage in the air, ten zombies on the ice, its Peashooters firing), then left to play live. */
