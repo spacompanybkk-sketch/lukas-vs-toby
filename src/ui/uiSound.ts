@@ -19,3 +19,19 @@ export function uiSound(name: SfxName, opts?: UiSoundOptions): void {
     console.error('ui sound failed', e);
   }
 }
+
+let stopSink: ((name: SfxName) => void) | null = null;
+
+/** Where `stopUiSound` goes (the game's audio engine). */
+export function setUiSoundStop(fn: ((name: SfxName) => void) | null): void {
+  stopSink = fn;
+}
+
+/** Fades out a long menu sound still playing (an ending's tune left early). Never throws. */
+export function stopUiSound(name: SfxName): void {
+  try {
+    stopSink?.(name);
+  } catch (e) {
+    console.error('ui sound stop failed', e);
+  }
+}

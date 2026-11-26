@@ -218,7 +218,7 @@ export function MapScreen({ side, card, world: asked, portraits = {}, boys = {},
   const ready = view !== null && !ending;
   useLayoutEffect(() => {
     const v = viewRef.current;
-    if (host === undefined || v === null) return undefined;
+    if (host === undefined || v === null || !ready) return undefined; // not while an ending plays over the stage
     host.open(v);
     return () => host.close();
   }, [host, ready]);

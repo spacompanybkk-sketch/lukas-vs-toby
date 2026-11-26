@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../../src/app/session';
 import { go, screen } from '../../src/app/store';
 import { FakeDatabase } from '../../src/cloud/fakeCloud';
@@ -380,6 +380,141 @@ describe('Map screen: one island per world', () => {
     act(() => go({ name: 'map', side: 'plants', world: 2, card: 'p2-5' }));
     expect(need('[data-screen="level-card"]').hasAttribute('data-locked')).toBe(true);
     expect(need('[data-action="go-next"]').dataset.next).toBe('p2-1');
+  });
+});
+
+describe('the finale trophy', () => {
+  /** Every level of worlds 1-5 won on both sides; the finale's stars are the only thing a test varies. */
+  const allWon = (finale: { p?: number; z?: number }): Pick<Save, 'plants' | 'zombies'> => {
+    const stars = (prefix: string, finaleStars: number | undefined): Record<string, 1 | 2 | 3> => {
+      const out: Record<string, 1 | 2 | 3> = {};
+      for (let w = 1; w <= 5; w++) for (let n = 1; n <= 8; n++) out[`${prefix}${w}-${n}`] = 3;
+      if (finaleStars === undefined) delete out[`${prefix}5-8`];
+      else out[`${prefix}5-8`] = finaleStars as 1 | 2 | 3;
+      return out;
+    };
+    return { plants: { stars: stars('p', finale.p), unlocked: [] }, zombies: { stars: stars('z', finale.z), unlocked: [] } };
+  };
+  const setup = async (finale: { p?: number; z?: number }): Promise<void> => {
+    mapLevels.value = previewWorlds(LEVELS, [2, 3, 4, 5]);
+    await player();
+    session.update((s) => ({ ...s, ...allWon(finale) }));
+  };
+  const endingLayer = (): HTMLElement | null => document.querySelector<HTMLElement>('.ending');
+  const homeButton = (): HTMLElement | null => document.querySelector<HTMLElement>('[data-action="ending-home"]');
+  afterEach(() => { document.querySelectorAll('.ending').forEach((e) => e.remove()); });
+
+  it('stands on the Citadel island of the plants\' map once p5-8 has stars, and on no other island or map', async () => {
+    await setup({ p: 2 });
+    const host = fakeHost();
+    mount(host);
+    act(() => go({ name: 'map', side: 'plants', world: 5 }));
+    expect(need('[data-screen="map"]').dataset.arena).toBe('citadel');
+    expect(need('[data-action="trophy"]').dataset.trophy).toBe('plants');
+    expect(host.views.at(-1)?.trophy).toBe(true);
+    expect(at('[data-action="trophy"]')).toBe('translate3d(520px, 310px, 0)'); // over the 3D cup
+    for (const w of [1, 2, 3, 4] as const) {
+      act(() => go({ name: 'map', side: 'plants', world: w }));
+      expect(q('[data-action="trophy"]'), `plants world ${w}`).toBeNull();
+      expect(host.views.at(-1)?.trophy).toBe(false);
+    }
+    act(() => go({ name: 'map', side: 'zombies', world: 5 })); // Toby's finale is not won
+    expect(need('[data-screen="map"]').dataset.arena).toBe('backyard');
+    expect(q('[data-action="trophy"]')).toBeNull();
+  });
+
+  it('stands on the Backyard island of the zombies\' map once z5-8 has stars, and not on the plants\' map', async () => {
+    await setup({ z: 1 });
+    const host = fakeHost();
+    mount(host);
+    act(() => go({ name: 'map', side: 'zombies', world: 5 }));
+    expect(need('[data-screen="map"]').dataset.arena).toBe('backyard');
+    expect(need('[data-action="trophy"]').dataset.trophy).toBe('zombies');
+    expect(host.views.at(-1)?.trophy).toBe(true);
+    for (const w of [1, 2, 3, 4] as const) {
+      act(() => go({ name: 'map', side: 'zombies', world: w }));
+      expect(q('[data-action="trophy"]'), `zombies world ${w}`).toBeNull();
+    }
+    act(() => go({ name: 'map', side: 'plants', world: 5 }));
+    expect(q('[data-action="trophy"]')).toBeNull();
+  });
+
+  it('is not there without stars on the finale (either side), appears when the star is won, and is a picture of at least 64 px', async () => {
+    await setup({});
+    mount(fakeHost());
+    for (const side of ['plants', 'zombies'] as const) {
+      act(() => go({ name: 'map', side, world: 5 }));
+      expect(q('[data-action="trophy"]'), side).toBeNull();
+    }
+    act(() => go({ name: 'map', side: 'plants', world: 5 }));
+    act(() => session.update((s) => ({ ...s, plants: { ...s.plants, stars: { ...s.plants.stars, 'p5-8': 1 } } })));
+    const t = need('[data-action="trophy"]');
+    expect(t.querySelector('svg')).not.toBeNull();
+    expect(t.textContent?.trim()).toBe('');
+  });
+
+  it('is not there on a locked island, even with stars saved on the finale', async () => {
+    mapLevels.value = LEVELS; // no world-5 levels: that island is locked
+    await player();
+    session.update((s) => ({ ...s, plants: { stars: { 'p5-8': 3 }, unlocked: [] } }));
+    const host = fakeHost();
+    mount(host);
+    act(() => go({ name: 'map', side: 'plants', world: 5 }));
+    expect(need('[data-screen="map"]').hasAttribute('data-locked')).toBe(true);
+    expect(q('[data-action="trophy"]')).toBeNull();
+    expect(host.views.at(-1)?.trophy).toBe(false);
+  });
+
+  it('a tap replays Lukas\'s ending (the 3D map steps off the stage), and HOME comes back to the map with the trophy still there', async () => {
+    await setup({ p: 3 });
+    const host = fakeHost();
+    mount(host);
+    act(() => go({ name: 'map', side: 'plants', world: 5 }));
+    calls.length = 0;
+    tap('[data-action="trophy"]');
+    expect(endingLayer()?.dataset.ending).toBe('plants');
+    expect(calls).toEqual(['close']);
+    expect(need('[data-screen="map"]').classList.contains('is-ending')).toBe(true);
+    act(() => { homeButton()?.click(); });
+    expect(endingLayer()).toBeNull();
+    expect(calls).toEqual(['close', 'open plants']);
+    expect(need('[data-screen="map"]').classList.contains('is-ending')).toBe(false);
+    expect(need('[data-screen="map"]').dataset.world).toBe('5');
+    expect(screen.value).toMatchObject({ name: 'map', side: 'plants' });
+    need('[data-action="trophy"]');
+    // and it can be replayed again
+    tap('[data-action="trophy"]');
+    expect(endingLayer()).not.toBeNull();
+  });
+
+  it('a tap replays Toby\'s ending on the zombies\' map, and a tap after 4 s comes back to the map too', async () => {
+    await setup({ z: 3 });
+    vi.useFakeTimers({ toFake: ['performance'] });
+    try {
+      mount(fakeHost());
+      act(() => go({ name: 'map', side: 'zombies', world: 5 }));
+      tap('[data-action="trophy"]');
+      expect(endingLayer()?.dataset.ending).toBe('zombies');
+      act(() => { endingLayer()?.click(); });
+      expect(endingLayer(), 'too early: a tap does nothing').not.toBeNull();
+      vi.advanceTimersByTime(4100);
+      act(() => { endingLayer()?.click(); });
+      expect(endingLayer()).toBeNull();
+      expect(need('[data-screen="map"]').classList.contains('is-ending')).toBe(false);
+      need('[data-action="trophy"]');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaving the map in the middle of the ending takes the ending away', async () => {
+    await setup({ z: 3 });
+    mount(fakeHost());
+    act(() => go({ name: 'map', side: 'zombies', world: 5 }));
+    tap('[data-action="trophy"]');
+    expect(endingLayer()?.dataset.ending).toBe('zombies');
+    act(() => go({ name: 'home' }));
+    expect(endingLayer()).toBeNull();
   });
 });
 

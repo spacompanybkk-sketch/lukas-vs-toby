@@ -11,7 +11,7 @@ import { getModelDef } from '../render/models/registry';
 import { PALETTE } from '../render/palette';
 import { ModelInstance } from '../render/voxel/rig';
 import { BoxBatch, seededRandom } from '../render/world/boxes';
-import { uiSound } from '../ui/uiSound';
+import { stopUiSound, uiSound } from '../ui/uiSound';
 import './ending.css';
 
 // The campaign endings (worlds 5, content design section 3 "The campaign endings"). Pictures, music
@@ -545,6 +545,7 @@ export function playEnding(side: Faction, opts: EndingOptions): EndingHandle {
       if (late !== null) clearTimeout(late);
       late = null;
       root.remove();
+      stopUiSound('ending'); // the 8.6 s tune does not play on over the result or the map
       if (scene !== null && stage !== null) stage.release(scene);
       scene = null;
     },

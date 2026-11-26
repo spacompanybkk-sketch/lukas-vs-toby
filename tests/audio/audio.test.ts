@@ -771,6 +771,27 @@ describe('the campaign endings\' tune', () => {
     expect(notes.length).toBeGreaterThan(stingNotes('win', 5).length);
   });
 
+  it('stop() fades the playing tune out and leaves other effects alone', async () => {
+    const { engine, fake } = await unlockedEngine();
+    type Gained = { gain: { events: { time: number; value: number }[] } };
+    const inputGain = (from: number): Gained => fake.nodes.slice(from).find((n) => (n as Partial<Gained>).gain !== undefined) as unknown as Gained;
+    fake.advance(0.3);
+    let from = fake.nodes.length;
+    engine.play('ending');
+    const tune = inputGain(from).gain;
+    fake.advance(0.3);
+    from = fake.nodes.length;
+    engine.play('click');
+    const click = inputGain(from).gain;
+    const clickBefore = click.events.length;
+    const now = fake.currentTime;
+    engine.stop('ending');
+    const ramp = tune.events.filter((e) => e.value === 0 && e.time > now && e.time <= now + 0.5);
+    expect(ramp.length).toBeGreaterThan(0); // faded to silence within half a second
+    expect(click.events.length).toBe(clickBefore); // the other effect is untouched
+    engine.stop('ending'); // twice, or with nothing playing, is harmless
+  });
+
   it('is an in-tune sting like win and lose: it plays at its written pitch', async () => {
     const { engine, fake } = await unlockedEngine();
     const firstFrequency = (from: number): number => {

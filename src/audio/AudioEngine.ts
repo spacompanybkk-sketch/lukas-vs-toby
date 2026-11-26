@@ -71,7 +71,7 @@ export const PRIORITY: Record<SfxName, number> = {
 };
 
 interface Graph { master: GainNode; sfx: GainNode; music: GainNode; noise: AudioBuffer }
-interface SfxVoice { voice: Voice; priority: number; start: number }
+interface SfxVoice { voice: Voice; priority: number; start: number; name: SfxName }
 interface Playback {
   theme: Theme;
   group: GainNode;
@@ -292,7 +292,7 @@ export class AudioEngine {
       return;
     }
     this.lastPlayed.set(name, now); // only once it really plays
-    const entry: SfxVoice = { voice, priority, start: now };
+    const entry: SfxVoice = { voice, priority, start: now, name };
     const v = voice;
     this.sfxVoices.push(entry);
     this.live.add(v);
@@ -301,6 +301,13 @@ export class AudioEngine {
       const i = this.sfxVoices.indexOf(entry);
       if (i >= 0) this.sfxVoices.splice(i, 1);
     });
+  }
+
+  /** Fades out every playing voice of effect `name` over `fade` seconds (a long sting left early). Others are untouched. */
+  stop(name: SfxName, fade = 0.15): void {
+    const ctx = this.ctx;
+    if (ctx === null) return;
+    for (const e of this.sfxVoices) if (e.name === name) e.voice.release(ctx.currentTime, fade);
   }
 
   /**

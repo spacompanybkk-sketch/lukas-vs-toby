@@ -30,6 +30,7 @@ import { TitleDemo } from './TitleDemo';
 import { AlmanacStage } from '../scenes/almanacStage';
 import { MapStage } from '../scenes/mapStage';
 import { playEnding, setEndingStage } from '../scenes/ending';
+import { setUiSoundStop } from '../ui/uiSound';
 import { mapLevels } from '../ui/screens/Map';
 import { previewWorlds } from './previewWorlds';
 import { TEACHES } from '../adventure/levels/teaches';
@@ -237,6 +238,7 @@ export function mountGame(
   const onGesture = (): boolean | Promise<boolean> =>
     audio.needsGesture ? audio.unlock().then(() => !audio.needsGesture) : true;
 
+  setUiSoundStop((name) => audio.stop(name));
   const playUi = (name: Parameters<AudioEngine['play']>[0], opts?: { pitch?: number }): void => audio.play(name, opts);
   const playMusic = (theme: Parameters<AudioEngine['startMusic']>[0]): void => audio.startMusic(theme);
 
@@ -257,6 +259,7 @@ export function mountGame(
     stopScreens();
     stopPending();
     setEndingStage(null);
+    setUiSoundStop(null);
     render(null, ui);
     stopVersusDebug();
     versus.dispose();

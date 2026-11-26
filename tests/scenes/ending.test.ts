@@ -12,9 +12,8 @@ import { Particles } from '../../src/render/fx/Particles';
 import { seededRandom } from '../../src/render/world/boxes';
 import { Lawn } from '../../src/render/world/Lawn';
 import { FINALE, HOME_PX, TAP_AFTER_SECONDS, firstFinaleWin, playEnding, setEndingStage, trophyOn } from '../../src/scenes/ending';
-import { NO_TWIST } from '../../src/sim/lawn';
 import type { LawnConfig } from '../../src/sim/types';
-import { setUiSound } from '../../src/ui/uiSound';
+import { setUiSound, setUiSoundStop } from '../../src/ui/uiSound';
 
 function fakeStage(): StageLike & { worlds: string[] } {
   const camera = new PerspectiveCamera(30, 1.4, 2, 200);
@@ -153,6 +152,32 @@ describe('the ending, HTML layer only (no stage)', () => {
     handle.dispose();
   });
 
+  it('dispose stops the tune, adds no listener outside its own layer, and leaves none on anything still attached', () => {
+    const stopped: string[] = [];
+    setUiSoundStop((n) => { stopped.push(n); });
+    const added: { target: EventTarget }[] = [];
+    const record = function (this: EventTarget): void { added.push({ target: this }); };
+    const add = vi.spyOn(HTMLElement.prototype, 'addEventListener').mockImplementation(record);
+    const onWindow = vi.spyOn(window, 'addEventListener').mockImplementation(record);
+    const onDocument = vi.spyOn(document, 'addEventListener').mockImplementation(record);
+    const handle = playEnding('plants', { onDone: () => {} });
+    handle.dispose();
+    add.mockRestore();
+    onWindow.mockRestore();
+    onDocument.mockRestore();
+    setUiSoundStop(null);
+    expect(added.length).toBeGreaterThan(0); // the layer's own taps were spied on
+    for (const { target } of added) {
+      expect(target, 'no listener on window or document').not.toBe(window);
+      expect(target).not.toBe(document);
+      expect(target).not.toBe(document.body);
+      expect((target as Node).isConnected, 'its target left the page').toBe(false);
+    }
+    expect(stopped).toEqual(['ending']);
+    handle.dispose();
+    expect(stopped).toEqual(['ending']); // once
+  });
+
   it('dispose takes the layer and every timer out, and a dispose twice or after a tap is harmless', () => {
     vi.useFakeTimers();
     const done = vi.fn();
@@ -213,7 +238,6 @@ describe.each([['plants', 'frame', 6.5], ['zombies', 'flag', 14]] as const)('the
     const stage = fakeStage();
     setEndingStage(stage);
     const handle = playEnding(side, { onDone: () => {} });
-    const root = stage.scene.getObjectByName('ending') as Mesh;
     const hidden = meshes(stage).filter((m) => m.name.startsWith('ending-') && m.name !== 'ending-ladder');
     expect(hidden.length).toBeGreaterThan(0);
     stage.director?.frame(0.5, 1 / 60, 1 / 60);
@@ -222,10 +246,16 @@ describe.each([['plants', 'frame', 6.5], ['zombies', 'flag', 14]] as const)('the
       expect(m.visible, m.name).toBe(true);
       expect(m.scale.x, m.name).toBeLessThan(0.01);
     }
+    for (const m of hidden) expect([m.position.x, m.position.z], m.name).toEqual([5, 2.5]); // in the picture, mid lawn
     run(stage, 0.2);
-    // after the warm-up they are as the scene wants them (small or still hidden until their beat)
-    expect(root).toBeDefined();
+    // after the warm-up they are put back where the scene wants them: still tiny until their beat ...
     for (const m of hidden) expect(m.scale.x, m.name).toBeLessThan(0.01);
+    // ... and at full size once it comes (the crypt's blocks at 2.5 s, the seed growing from 2.4 s)
+    run(stage, side === 'plants' ? 2.6 : 2.6);
+    const grown = hidden.filter((m) => m.scale.x > 0.5);
+    expect(grown.length, 'pieces that showed at their beat').toBeGreaterThan(0);
+    if (side === 'plants') expect(grown.every((m) => m.name.startsWith('ending-block-'))).toBe(true);
+    else expect(grown.map((m) => m.name)).toContain('ending-seed');
     handle.dispose();
   });
 
@@ -253,4 +283,3 @@ describe.each([['plants', 'frame', 6.5], ['zombies', 'flag', 14]] as const)('the
   });
 });
 
-void NO_TWIST;
