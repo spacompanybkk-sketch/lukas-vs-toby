@@ -1049,6 +1049,8 @@ export class BaseView {
   private safety: ReturnType<typeof setTimeout> | null = null;
   private collapsed: Promise<void> | null = null;
   private resolveCollapse: (() => void) | null = null;
+  /** Frames the base's hidden pieces (damage states, ruins, debris) are still drawn at no size (see `warm`). */
+  private warmLeft = 0;
 
   constructor(side: Faction) {
     this.side = side;
@@ -1118,6 +1120,33 @@ export class BaseView {
     this.group.updateMatrixWorld(true);
   }
 
+  /**
+   * Draws every piece the base shows only later (the three damaged looks, the ruins, the debris cubes) once at no size as it
+   * comes on: three.js uploads a geometry and compiles its program at its first draw, which landed as a 170-370 ms frame
+   * at the end of every fight (the collapse) and a hitch at each damage step. The battle view calls this as it comes on; `update`
+   * counts the frames down.
+   */
+  warm(frames = 3): void {
+    this.warmLeft = frames;
+    for (let i = 1; i < this.states.length; i++) (this.states[i] as Group).scale.setScalar(0);
+    for (const group of [...this.states.slice(1), this.ruins]) group.visible = true;
+    this.ruins.scale.setScalar(0);
+    this.debris.mesh.scale.setScalar(0);
+    this.debris.mesh.visible = true;
+  }
+
+  /** Puts the pieces `warm` showed back as the base's state says they are. */
+  private endWarm(): void {
+    this.states.forEach((group, i) => {
+      group.scale.setScalar(1);
+      group.visible = i === this.state;
+    });
+    this.ruins.scale.setScalar(1);
+    if (this.collapseAt < 0) this.ruins.visible = false;
+    this.debris.mesh.scale.setScalar(1);
+    if (this.collapseAt < 0) this.debris.hide();
+  }
+
   /** Shows the damage state for `fraction` of full health. */
   setHealth(fraction: number): void {
     if (this.collapseAt >= 0) return;
@@ -1180,6 +1209,7 @@ export class BaseView {
   update(dtSeconds: number, timeSeconds: number): void {
     const dt = Math.max(0, dtSeconds);
     const body = this.body;
+    if (this.warmLeft > 0 && --this.warmLeft === 0) this.endWarm();
 
     // The flag waves; the lamp and the crystals breathe, and flicker once hurt.
     if (this.flag) {

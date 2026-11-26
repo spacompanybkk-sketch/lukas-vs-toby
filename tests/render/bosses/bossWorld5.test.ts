@@ -972,3 +972,26 @@ describe('the seed', () => {
     expect(mesh.geometry).not.toBe((makeSporeBomb() as Mesh).geometry);
   });
 });
+
+describe('the bases\' hidden pieces are warmed too (the collapse at a fight\'s end was a 170-370 ms frame)', () => {
+  const pieces = (scene: Scene): Object3D[] => {
+    const out: Object3D[] = [];
+    scene.traverse((o) => { if (o.name === 'ruins' || o.name === 'state-1' || o.name === 'state-3' || o.name === 'base-debris') out.push(o); });
+    return out;
+  };
+
+  it('the ruins, the damaged looks and the debris are drawn at no size as the view comes on, then put back', () => {
+    const s = bossStage('kingSunflower');
+    const warm = pieces(s.scene);
+    expect(warm).toHaveLength(8); // four pieces on each of the two bases
+    for (const o of warm) {
+      expect(o.visible, o.name).toBe(true);
+      expect(o.scale.x, o.name).toBe(0);
+    }
+    s.play(0.2);
+    for (const o of pieces(s.scene)) {
+      expect(o.visible, o.name).toBe(false);
+      expect(o.scale.x, o.name).toBe(1);
+    }
+  });
+});

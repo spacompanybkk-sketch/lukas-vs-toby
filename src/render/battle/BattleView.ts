@@ -387,6 +387,9 @@ export class BattleView {
     this.puddles.warm();
     // The floating numbers' sprite program (the first "+25" of a fight would compile it mid-fight).
     this.fx.warmText();
+    // The bases' damaged looks, ruins and debris (the first collapse would upload them at the fight's last frame).
+    this.bases.plants.warm();
+    this.bases.zombies.warm();
   }
 
   /**
