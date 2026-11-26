@@ -1,5 +1,9 @@
-import { Box3, Color, Mesh, NearestFilter, type DataTexture, type ShaderMaterial } from 'three';
+import { Box3, Color, Mesh, NearestFilter, PerspectiveCamera, Scene, type DataTexture, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
+import { BattleView } from '../../src/render/battle/BattleView';
+import { Effects } from '../../src/render/fx/Effects';
+import { Particles } from '../../src/render/fx/Particles';
+import { seededRandom } from '../../src/render/world/boxes';
 import { LAWN_COLS, LAWN_LANES } from '../../src/render/coords';
 import { Lawn } from '../../src/render/world/Lawn';
 import { MARKS_LAVA, MARKS_LOUD, MARKS_QUIET } from '../../src/render/world/PlaceMarks';
@@ -120,5 +124,61 @@ describe('the place marks', () => {
     expect(warn.visible).toBe(false);
     expect(m.visible).toBe(true);
     lawn.dispose();
+  });
+});
+
+// Worlds step 5, Task 3 (Ruling 7): the hot-tile mark is the plants' side's only.
+describe('the hot-tile mark', () => {
+  const lava: LawnConfig = { ...NO_TWIST, lava: { tiles: [1 * LAWN_COLS + 3, 2 * LAWN_COLS + 4], dps: 15, burnTicks: 60 } };
+  const mask = (): Uint8Array => {
+    const m = new Uint8Array(LAWN_COLS * LAWN_LANES);
+    m[1 * LAWN_COLS + 3] = 1;
+    m[2 * LAWN_COLS + 4] = 1;
+    m[0] = 1;
+    return m;
+  };
+  const warn = (lawn: Lawn): Mesh => lawn.group.getObjectByName('place-marks-lava') as Mesh;
+
+  it('shows on every lava tile that may be placed on, and clears with the marks (card put down)', () => {
+    const lawn = new Lawn('citadel', lava);
+    lawn.showPlaceable(mask());
+    expect(warn(lawn).visible).toBe(true);
+    const data = uniform<DataTexture>(marks(lawn), 'uMask').image.data as Uint8Array;
+    expect(data[(1 * LAWN_COLS + 3) * 4 + 1]).toBeGreaterThan(0);
+    expect(data[(2 * LAWN_COLS + 4) * 4 + 1]).toBeGreaterThan(0);
+    lawn.showPlaceable(null);
+    expect(warn(lawn).visible).toBe(false);
+    expect(marks(lawn).visible).toBe(false);
+    lawn.dispose();
+  });
+
+  it('hot false (the zombies): lava tiles are plain marks, the hot quad never shows; hot again brings it back', () => {
+    const lawn = new Lawn('citadel', lava);
+    lawn.showPlaceable(mask(), false);
+    expect(warn(lawn).visible).toBe(false);
+    expect(marks(lawn).visible).toBe(true);
+    const data = uniform<DataTexture>(marks(lawn), 'uMask').image.data as Uint8Array;
+    for (let i = 0; i < LAWN_COLS * LAWN_LANES; i++) expect(data[i * 4 + 1], String(i)).toBe(0);
+    lawn.showPlaceable(mask(), true);
+    expect(warn(lawn).visible).toBe(true);
+    lawn.dispose();
+  });
+
+  it("BattleView: the plants' view shows it, the zombies' view never does", () => {
+    for (const side of ['plants', 'zombies'] as const) {
+      const scene = new Scene();
+      const camera = new PerspectiveCamera(30, 16 / 10, 2, 200);
+      const lawn = new Lawn('citadel', lava);
+      const particles = new Particles();
+      const fx = new Effects(particles, seededRandom(7));
+      scene.add(lawn.group, particles.object, fx.group);
+      const view = new BattleView(scene, camera, lawn, fx, side);
+      view.setPlaceable(mask());
+      expect(warn(lawn).visible, side).toBe(side === 'plants');
+      view.setPlaceable(null);
+      expect(warn(lawn).visible, side).toBe(false);
+      view.dispose();
+      lawn.dispose();
+    }
   });
 });

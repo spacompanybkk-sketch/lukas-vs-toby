@@ -457,7 +457,7 @@ export class BattleView {
    * it when they change (the controller's version), not every frame: it uploads the marks.
    */
   setPlaceable(mask: Uint8Array | null): void {
-    this.lawn.showPlaceable(mask);
+    this.lawn.showPlaceable(mask, this.playerFaction === 'plants');
   }
 
   /** How strongly the place marks show (see `PlaceMarks`); cheap, but call it when it changes. */

@@ -91,6 +91,9 @@ export class PlaceMarks {
   private readonly warnMaterial: ShaderMaterial;
   private readonly texture: DataTexture;
   private readonly data = new Uint8Array(LAWN_COLS * LAWN_LANES * 4);
+  /** The lawn's lava tiles (1 each), kept apart from the texture so a show without the warning can bring it back. */
+  private readonly lava = new Uint8Array(LAWN_COLS * LAWN_LANES);
+  private hotShown = true;
 
   constructor() {
     this.texture = new DataTexture(this.data, LAWN_COLS, LAWN_LANES, RGBAFormat, UnsignedByteType);
@@ -142,10 +145,16 @@ export class PlaceMarks {
 
   /**
    * Shows the tiles marked 1 in `mask` (`lane * LAWN_COLS + col`); null or an all-zero mask hides
-   * the overlay. Call it when the tiles change, not every frame.
+   * the overlay. Call it when the tiles change, not every frame. `hot` false draws a lava tile as
+   * any other (the hot-tile warning is for the plants' side only: a zombie is sent down a lane and
+   * burns on its own).
    */
-  show(mask: Uint8Array | null): void {
-    for (let i = 0; i < LAWN_COLS * LAWN_LANES; i++) this.data[i * 4] = mask !== null && mask[i] === 1 ? 255 : 0;
+  show(mask: Uint8Array | null, hot = true): void {
+    for (let i = 0; i < LAWN_COLS * LAWN_LANES; i++) {
+      this.data[i * 4] = mask !== null && mask[i] === 1 ? 255 : 0;
+      this.data[i * 4 + 1] = hot ? this.lava[i]! * 255 : 0;
+    }
+    this.hotShown = hot;
     this.refresh();
   }
 
@@ -154,8 +163,9 @@ export class PlaceMarks {
    * lawn's lava. Call it when the world changes; it never marks a tile by itself.
    */
   setWarn(tiles: readonly number[]): void {
-    for (let i = 0; i < LAWN_COLS * LAWN_LANES; i++) this.data[i * 4 + 1] = 0;
-    for (const t of tiles) if (t >= 0 && t < LAWN_COLS * LAWN_LANES) this.data[t * 4 + 1] = 255;
+    this.lava.fill(0);
+    for (const t of tiles) if (t >= 0 && t < LAWN_COLS * LAWN_LANES) this.lava[t] = 1;
+    for (let i = 0; i < LAWN_COLS * LAWN_LANES; i++) this.data[i * 4 + 1] = this.hotShown ? this.lava[i]! * 255 : 0;
     this.refresh();
   }
 

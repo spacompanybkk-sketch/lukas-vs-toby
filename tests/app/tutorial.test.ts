@@ -9,6 +9,7 @@ import { MAX_TEACHED, newSave } from '../../src/progress/save';
 import { W2 } from './world2Lessons';
 import { CLUMP, W3, w3Controller, w3Save } from './world3Lessons';
 import { W4, w4Controller } from './world4Lessons';
+import { W5 } from './world5Lessons';
 import { spawnUnit } from '../../src/sim/spawn';
 import type { Save } from '../../src/progress/save';
 import type { Faction } from '../../src/sim/types';
@@ -53,7 +54,7 @@ describe('the lessons', () => {
     const ids = new Set<string>();
     for (const [id, steps] of Object.entries(TEACHES)) {
       // A world-2 or world-3 lesson written ahead of its level file is checked against its stand-in.
-      const def = levelById(id) ?? W2[id] ?? W3[id] ?? W4[id]!;
+      const def = levelById(id) ?? W2[id] ?? W3[id] ?? W4[id] ?? W5[id]!;
       expect(def, id).toBeDefined();
       for (const s of steps) {
         expect(ids.has(s.id), s.id).toBe(false);

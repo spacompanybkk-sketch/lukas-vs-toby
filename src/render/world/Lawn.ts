@@ -209,10 +209,10 @@ export class Lawn {
   /**
    * Marks every tile the picked card may go on (`mask`: 1 at `lane * LAWN_COLS + col`); null
    * clears them. A marked lava tile shows warning-orange brackets. Call it when the tiles change,
-   * not every frame.
+   * not every frame; `hot` false (the zombies' side) draws lava tiles as plain ones.
    */
-  showPlaceable(mask: Uint8Array | null): void {
-    this.placeMarks.show(mask);
+  showPlaceable(mask: Uint8Array | null, hot = true): void {
+    this.placeMarks.show(mask, hot);
   }
 
   /** How strongly the place marks show (`MARKS_QUIET` while a card stays picked, `MARKS_LOUD` while dragging). */

@@ -8,6 +8,7 @@ import type { Save } from '../../src/progress/save';
 import { W2, lessonController, w2Save } from './world2Lessons';
 import { W3, w3Controller, w3Save } from './world3Lessons';
 import { W4, w4Controller, w4Save } from './world4Lessons';
+import { W5, w5Controller, w5Save } from './world5Lessons';
 import { seconds } from '../../src/data/balance';
 import { newSave } from '../../src/progress/save';
 import { SPELLS } from '../../src/sim/spells';
@@ -187,6 +188,16 @@ describe('the tutorial never freezes the match without an action to take', () =>
     }, 120_000);
   }
 
+  // Worlds step 5: the lava pan, on stand-in levels.
+  for (const id of Object.keys(W5)) {
+    it(`${id}: following the glove ends every step, on 50 seeds`, () => {
+      for (const seed of SEEDS) follow(w5Controller(W5[id]!, seed), 150);
+    }, 120_000);
+    it(`${id}: a child who never taps is held only with a valid action, on 50 seeds`, () => {
+      for (const seed of SEEDS) idle(w5Controller(W5[id]!, seed), 60);
+    }, 120_000);
+  }
+
   for (const side of ['plants', 'zombies'] as const) {
     for (const key of SPELLS[side]) {
       it(`${side === 'plants' ? 'p1-4' : 'z1-4'} with ${key} dealt first: the spell lesson ends, on 10 seeds`, () => {
@@ -296,6 +307,24 @@ describe('a child doing anything during the world-2 lessons never leaves the mat
     expect(c.tutorial!.current).toBeNull();
     expect(c.tutorial!.glove.peek()).toBeNull();
   });
+});
+
+describe('a child doing anything during the world-5 lava pan never leaves the match held with no way on', () => {
+  for (const id of Object.keys(W5)) {
+    it(`${id}: random taps, drags, pauses, restarts and reloads, on 40 seeds`, () => {
+      for (const seed of SEEDS.slice(0, 40)) chaos(W5[id]!, seed, w5Save, w5Controller);
+    }, 120_000);
+    it(`${id}: the hint glove - any tap ends it, Pause and Resume do not`, () => {
+      const c = w5Controller(W5[id]!, 5);
+      for (let i = 0; i < seconds(4); i++) c.step();
+      expect(c.tutorial!.glove.peek()?.aim).toEqual({ kind: 'tap' });
+      c.setPaused(true);
+      c.setPaused(false);
+      expect(c.tutorial!.twistHolding).toBe(true);
+      c.hotkey('1');
+      expect(c.tutorial!.current).toBeNull();
+    });
+  }
 });
 
 describe('a child doing anything during the world-4 lessons never leaves the match held with no way on', () => {

@@ -140,4 +140,11 @@ export const TEACHES: Readonly<Record<string, readonly TutorialStep[]>> = {
     { id: 'z4-4.rot-card', show: 'card', card: 'brainRot', until: 'selected' },
     { id: 'z4-4.rot-lane', show: 'tile', card: 'brainRot', lane: 2, col: 9, until: 'placed' },
   ],
+  // World 5 (content design §3, plan Ruling 7). Written ahead of the level files (`p5.ts`, Task 6),
+  // as the earlier worlds' were.
+  //
+  // The Citadel's lava: a ghost Peashooter drops onto a lava tile, smokes and flashes red twice,
+  // then fades; a ghost Brain Eater walks across it, flashes and slows (the zombies' side: the walker
+  // goes first); any tap ends it.
+  'p5-1': [{ id: 'p5-1.lava', show: 'twist', until: 'tapped' }],
 };

@@ -514,6 +514,66 @@ test('fog pan (z4-1, the zombies\' side): a ghost Brain Eater walks to the puff 
   expect(await glContexts(page)).toBe(1);
 });
 
+test('lava pan (p5-1, the Citadel): the tile pulses, the glove taps after 3 s, a tap ends it, the level plays and a plant on lava is planted', async ({ page }) => {
+  test.setTimeout(120_000);
+  const dir = process.env.LVT_SHOTS_DIR;
+  const shot = (name: string) => dir === undefined ? Promise.resolve() : page.screenshot({ path: `${dir}/${name}.png` }).then(() => undefined);
+  await playStandIn(page, 'plants', 5, true);
+  await expect.poll(() => lawnWorld(page)).toBe('citadel');
+  await expect(page.locator('[data-twist="lava"]')).toBeVisible();
+  await expect.poll(() => showing(page)).toBe('lava');
+  const held = await tick(page);
+  expect(held).toBeLessThanOrEqual(2);
+  await frames(page, 80);
+  await shot('lava-pan-plants');
+  await expect(page.locator('[data-tutorial] [data-glove="tap"][data-glove-x]')).toHaveCount(1, { timeout: 10_000 });
+  expect(await tick(page)).toBe(held);
+  const size = page.viewportSize()!;
+  await tapAt(page, { x: size.width / 2, y: Math.round(size.height * 0.2) });
+  await expect(page.locator('[data-twist]')).toHaveCount(0);
+  await expect.poll(() => showing(page)).toBeNull();
+  await expect.poll(() => tick(page)).toBeGreaterThan(held + 10);
+  expect(await page.evaluate(() => (window.__lvt as any).players.player.value.teached as string[])).toContain('p5-1.lava');
+  // Lava 13 is (1,3): a plant there is accepted.
+  await place(page, 'peashooter', 1, 3);
+  await expect.poll(async () => (await plantOn(page, 1, 3))?.key).toBe('peashooter');
+  expect(await glContexts(page)).toBe(1);
+});
+
+test('hot-tile mark (p5-1): a held plant card marks every lava tile in the hot colours; letting go and Pause clear it', async ({ page }) => {
+  test.setTimeout(120_000);
+  const dir = process.env.LVT_SHOTS_DIR;
+  const shot = (name: string) => dir === undefined ? Promise.resolve() : page.screenshot({ path: `${dir}/${name}.png` }).then(() => undefined);
+  await playStandIn(page, 'plants', 5);
+  await expect.poll(() => lawnWorld(page)).toBe('citadel');
+  const hot = (): Promise<boolean> => page.evaluate(() => {
+    const lawn = (window.__lvt as any).stage.lawn;
+    const m = lawn.group.getObjectByName('place-marks-lava');
+    return m.visible === true;
+  });
+  // A battle opens with a card in hand (the first of the tray): let go, then nothing is marked.
+  await page.evaluate(() => { (window.__lvt as any).session.controller.select(null); });
+  await expect.poll(hot).toBe(false);
+  await pick(page, 'peashooter');
+  await expect.poll(hot).toBe(true);
+  const shown = await lit(page);
+  expect(shown).toContain(13);
+  expect(shown).toContain(24);
+  await frames(page, 5);
+  await shot('hot-tile-mark');
+  // Let go of the card: the marks go.
+  await page.evaluate(() => { (window.__lvt as any).session.controller.select(null); });
+  await expect.poll(hot).toBe(false);
+  // Held again, then Pause: gone while paused, back after.
+  await pick(page, 'peashooter');
+  await expect.poll(hot).toBe(true);
+  await page.evaluate(() => { (window.__lvt as any).session.controller.setPaused(true); });
+  await expect.poll(hot).toBe(false);
+  await page.evaluate(() => { (window.__lvt as any).session.controller.setPaused(false); });
+  await expect.poll(hot).toBe(true);
+  expect(await glContexts(page)).toBe(1);
+});
+
 // Screenshots for the report at the small iPad size (only when LVT_SHOTS_DIR is set; iPad project).
 test('shots: the fog pan mid-flight and its puff, the tap hint, the ice pan, a new-card glove', async ({ page }) => {
   const dir = process.env.LVT_SHOTS_DIR;
