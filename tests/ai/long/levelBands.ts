@@ -118,19 +118,19 @@ export const KNOWN_MISSES: Readonly<Record<string, string>> = {
   // The Dark Citadel, the plants' world 5 (worlds-5 plan Task 6, ruling 2; numbers: blocks 1 / 1001 / 2001, 200 seeds each).
   // The win band is the expert floor's to settle as in world 4 (every average win is a recorded miss, tuned to the
   // lowest the expert's 95% allows); the 3-star share is held to `plantStarBand` where it can be: p5-1, 3, 7 and 8 hold it.
-  'p5-1 average win': `93.5 / 91 / 89 (band 42.8-58.8; 3 stars 42 / 45 / 41 in the star band, expert 99.5 / 99.5 / 99): ${CITADEL_SURVIVE}`,
+  'p5-1 average win': `93.5 / 91 / 89 (band 42.8-58.8; 3 stars 42 / 44.5 / 40.5 in the star band, expert 99.5 / 99.5 / 99): ${CITADEL_SURVIVE}`,
   'p5-2 average win': `71.5 / 73.5 / 78.5 (band 41.3-57.3; expert 98 / 96 / 98): ${CITADEL_BATTLE}`,
-  'p5-2 average 3 stars': `6 / 7 / 5 (band 36.8-56.8): ${CITADEL_BATTLE}`,
-  'p5-3 average win': `87.5 / 84.5 / 88 (band 39.7-55.7; 3 stars 50 / 44 / 50 in the star band, expert 98 / 97 / 97.5): ${CITADEL_BELT}`,
+  'p5-2 average 3 stars': `5.5 / 6.5 / 5 (band 36.8-56.8): ${CITADEL_BATTLE}`,
+  'p5-3 average win': `87.5 / 84.5 / 88 (band 39.7-55.7; 3 stars 49.5 / 43.5 / 50 in the star band, expert 98 / 97 / 97.5): ${CITADEL_BELT}`,
   'p5-4 average win': `81 / 81 / 86 (band 38.2-54.2; expert 98 / 97.5 / 98): ${CITADEL_BATTLE}`,
-  'p5-4 average 3 stars': `14 / 17 / 13 (band 34.5-54.5): ${CITADEL_BATTLE}`,
+  'p5-4 average 3 stars': `13.5 / 16.5 / 12.5 (band 34.5-54.5): ${CITADEL_BATTLE}`,
   'p5-5 average win': `92.5 / 91.5 / 92 (band 36.6-52.6; expert 97 / 97.5 / 97.5): ${CITADEL_SURVIVE}`,
-  'p5-5 average 3 stars': `58 / 57 / 56 (band 33.4-53.4; a 6500 base gave 55 / 54 / 52 but the expert at 97 / 95.5 / 97): ${CITADEL_SURVIVE}`,
+  'p5-5 average 3 stars': `57.5 / 56.5 / 55.5 (band 33.4-53.4; a 6500 base gave 55 / 54 / 52 but the expert at 97 / 95.5 / 97): ${CITADEL_SURVIVE}`,
   'p5-6 average win': `83 / 80 / 82.5 (band 35.1-51.1; expert 97.5 / 97.5 / 96.5): ${CITADEL_BATTLE}`,
-  'p5-6 average 3 stars': `13 / 15 / 13 (band 32.3-52.3): ${CITADEL_BATTLE}`,
-  'p5-7 average win': `96 / 94 / 93 (band 33.5-49.5; 3 stars 34 / 36 / 39 in the star band, expert 96 / 97.5 / 99): ${CITADEL_SURVIVE}`,
-  'p5-8 average win': `98 / 97 / 99 (boss band 27-48; 3 stars 39 / 30 / 43 in the star band, expert 98.5 / 97 / 96.5): ${CITADEL_BOSS}`,
-  'plants world 5: no level harder for the average player than the level two after it': 'p5-2 v p5-4: 71.5 v 81, 73.5 v 81, 78.5 v 86 (every other pair holds on every block): both are battles tuned to the lowest average win the expert allows, and p5-4\'s computer (x0.85, with Necromancers and Tridents) lets the expert through at a higher average than p5-2\'s (x0.72)',
+  'p5-6 average 3 stars': `12.5 / 14.5 / 12.5 (band 32.3-52.3): ${CITADEL_BATTLE}`,
+  'p5-7 average win': `96 / 94 / 93 (band 33.5-49.5; 3 stars 34 / 36 / 38.5 in the star band, expert 96 / 97.5 / 99): ${CITADEL_SURVIVE}`,
+  'p5-8 average win': `98 / 97 / 99 (boss band 27-48; 3 stars 38.5 / 30 / 42.5 in the star band, expert 98.5 / 97 / 96.5): ${CITADEL_BOSS}`,
+  'plants world 5: no level harder for the average player than the level two after it': 'blocks 1 / 1001 / 2001, level n v level n+2: p5-2 v p5-4: 71.5 v 81, 73.5 v 81, 78.5 v 86; p5-3 v p5-5: 87.5 v 92.5, 84.5 v 91.5, 88 v 92; p5-5 v p5-7: 92.5 v 96, 91.5 v 94 (block 2001 holds, 92 v 93); p5-4 v p5-6: 81 v 83 (blocks 1001 and 2001 hold); p5-6 v p5-8: 83 v 98, 80 v 97, 82.5 v 99 (p5-1 v p5-3 holds on every block): every average win is tuned to the lowest the expert floor allows, so the order follows each level\'s computer and waves, not the campaign: the battles (p5-2, 4, 6) sit at 71.5-86 and the survive, belt and boss levels (p5-1, 3, 5, 7, 8) at 84.5-99',
   // The Moonlit Meadow, the zombies' world 4 (worlds-4 plan Task 7, eased by Task 10: eased for a five-year-old, Michal
   // 2026-11-25; numbers: blocks 1 / 1001 / 2001, 200 seeds each). His tap walk lost 12 of 12, so the zombie bases are
   // bigger (2000-6000), the computers' incomes lower and the belt slower and longer; the child stand-in (pace 6) now wins
@@ -167,8 +167,8 @@ export const KNOWN_MISSES: Readonly<Record<string, string>> = {
   'z5-5 the expert three-stars at least 10 points more often than the average player': Z5_EASED('expert 99.5 / 99.5 / 100 v average 99.5 / 99.5 / 99: lead 0 / 0 / +1 (need +10 within 1)'),
   'z5-6 average 3 stars': Z5_EASED('average 100 / 100 / 100 (band 32.3-52.3; wins 100, expert 100): plants base 9500 (was 4500) and a 300 s clock (was 240); child 74.5 / 76.5 / 74.5% wins'),
   'z5-6 median length, expert': Z5_EASED('about 1.22 / 1.23 / 1.23 min (band 1.5-4): the child needs the plants base no bigger than 9500 (at 13000: child 42-44.5%, beginner 49-54.5%, expert 1.37 min)'),
-  'z5-6 median length, average @1': Z5_EASED('1.49 min (band 1.5-4; 1.51 on the 1001 block): at 10000 the beginner\'s median passes 4 min (4.12 on the 1001 block)'),
-  'z5-6 median length, average @2001': Z5_EASED('1.49 min (band 1.5-4; 1.51 on the 1001 block): at 10000 the beginner\'s median passes 4 min (4.12 on the 1001 block)'),
+  'z5-6 median length, average @1': Z5_EASED('1.49 min (band 1.5-4; 1.51 on the 1001 block, which holds): at 10000 the beginner\'s median passes 4 min (4.12 on the 1001 block)'),
+  'z5-6 median length, average @2001': Z5_EASED('1.49 min (as block 1)'),
   'z5-6 the expert three-stars at least 10 points more often than the average player': Z5_EASED('expert 100 v average 100 on every block: lead 0 (need +10 within 1)'),
   'z5-7 average 3 stars': Z5_EASED('average 73.5 / 76.5 / 78.5 (band 31.1-51.1; wins 99 / 99 / 99, expert 98.5 / 99.5 / 100): computer income x1.4 (was x1.8) and zombie base 6000 (was 4000); child 53 / 42.5 / 56% wins'),
   'z5-8 boss: average 3 stars': Z5_EASED('average 77 / 77 / 79.5 (band 20-40; wins 99.5 / 99.5 / 100, expert 100): King Sunflower 13000 hp and a 12000 zombie base as designed; child 96 / 96 / 98% wins'),
@@ -176,7 +176,11 @@ export const KNOWN_MISSES: Readonly<Record<string, string>> = {
   // blocks 1 / 1001 / 2001, 200 seeds each). Survive is bimodal as in steps 2 and 3: the average player's median is
   // wave 18 / 13.5 / 16 (band 10-20: holds), but 47 / 43 / 44% of his runs pass 20 minutes (was 29 / 24.5 / 24.5 at 9 cards
   // a side); the expert's median is wave 105 / 104 / 105.5 (about 35 min). Not fixed here (content design section 7, risk 6).
-  'free play survive: the average player rarely plays over 20 minutes': '47 / 43 / 44% of runs over 20 min (band 0-5; median wave 18 / 13.5 / 16; was 29 / 24.5 / 24.5% at 9 cards a side); the endless budget fix proposed in the step-2 Task 9 report is still not applied',
+  // Block 1 only (worlds-5 Task 8): the graduate's coins and upgrades come from every level, so world 5's 16 levels moved block 1's
+  // median from wave 18 to 37 (12.35 min; 48.5% of runs over 20 min, was 47%) while blocks 1001 / 2001 stay at 17 / 17 (46.5 / 46%).
+  // The bimodal median sits on the edge of its gap; Free Play is not retuned here (content design section 7, risk 6).
+  'free play survive average @1': 'median wave 37 on block 1 (band 10-20; blocks 1001 / 2001: 17 / 17 hold): the graduate has world 5\'s coins, a seed or two cross the half-way point of the bimodal runs (47 -> 48.5% over 20 min)',
+  'free play survive: the average player rarely plays over 20 minutes': '48.5 / 46.5 / 46% of runs over 20 min since world 5 (band 0-5; median wave 37 / 17 / 17; was 47 / 43 / 44% and 18 / 13.5 / 16 before it, 29 / 24.5 / 24.5% at 9 cards a side); the endless budget fix proposed in the step-2 Task 9 report is still not applied',
   // The zombie side of Free Play (Toby's, meant to forgive): the beginner breaks a median 11 gardens on 99.5-100% of seeds
   // (band 5-9) at about 9.75 min; the average player breaks 14 / 15 / 14 (more than the beginner on every block, so the
   // ranking entry that held with nine cards is gone) and the expert 25 (nine cards: beginner 14, average 13 / 14 / 14, expert 24).
