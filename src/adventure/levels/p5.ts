@@ -57,7 +57,7 @@ export const P5: LevelDef[] = [
     // The one idea: belt walls go behind the lava, never on it. Scripted waves, Hot Topics and Necromancers.
     ...base('p5-3', 3), side: 'plants', kind: 'conveyor', cards: BELT,
     belt: { everySeconds: 5, cards: BELT },
-    seconds: 160, baseHp: { plants: 7000 }, twist: { lavaTiles: lava([[0, 5], [1, 6], [2, 5], [3, 6], [4, 5], [2, 2]]) },
+    seconds: 160, baseHp: { plants: 8000 }, twist: { lavaTiles: lava([[0, 5], [1, 6], [2, 5], [3, 6], [4, 5], [2, 2]]) },
     waves: [
       ...trickle('brainEater', 15, 3.1, 29, [0, 1, 2, 3, 4]),
       ...trickle('hotTopic', 40, 10, 9, [1, 3, 2, 0, 4]),
@@ -75,7 +75,7 @@ export const P5: LevelDef[] = [
     // The one idea: Necromancers heal faster than lava burns, so Cherry them. Necromancer and Skeleton
     // Warrior flags at 70 s and 130 s; Brain Rot trickles.
     ...base('p5-5', 5), side: 'plants', kind: 'survive', cards: TEN,
-    seconds: 180, baseHp: { plants: 6500 }, twist: { lavaTiles: LAVA_4 },
+    seconds: 180, baseHp: { plants: 7500 }, twist: { lavaTiles: LAVA_4 },
     waves: [
       ...trickle('brainRot', 25, 10, 15, [1, 3, 2, 0, 4]),
       ...flag('necromancer', 70, [1, 2, 3]), ...flag('skeletonWarrior', 72, [0, 1, 2, 3, 4]),
@@ -103,7 +103,7 @@ export const P5: LevelDef[] = [
     // Boss: the Zombie King walks lane 2 over its own lava (columns 4-5); Brain Eaters trickle down lanes 0 and 4.
     // 700 start energy.
     ...base('p5-8', 8), side: 'plants', kind: 'boss', cards: TEN,
-    boss: { key: 'zombieKing', lane: 2 }, baseHp: { plants: 9000 }, startEnergy: 700,
+    boss: { key: 'zombieKing', lane: 2 }, baseHp: { plants: 10500 }, startEnergy: 700,
     twist: { lavaTiles: LAVA_8 },
     waves: trickle('brainEater', 30, 14, 8, [0, 4]),
   },

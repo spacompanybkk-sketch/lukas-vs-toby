@@ -97,6 +97,23 @@ Eased (Task 10, 2026-11-25): Michal asked for the Meadow to be winnable by a fiv
 | p5-7 | survive 200 s | p5-4 + [0,3] [4,3] | The last stand: Tridents and Brain Rot besiege | TZ + BR flags at 60, 120, 170 s | 10 | plants 6500 |
 | p5-8 | boss | [2,4] [2,5] [0,6] [4,6] [1,3] [3,3] | Zombie King (§2), the plant campaign's finale | boss in lane 2 over its own lava; BE trickle | 10 | plants 6000, start energy 700 |
 
+**Shipped values (worlds-5 Task 6, 2026-11-26).** The table above is the design; tuning against the level stand-ins (`tools/levels.ts --world 5`, blocks 1 / 1001 / 2001) shipped these instead (spec value → shipped, reason). Waves are denser than described in every hold-out level; the kinds, lava, cards and opponents' cards are as designed.
+
+| level | field | spec | shipped | reason |
+|---|---|---|---|---|
+| p5-1 | plants base | 5000 | 4200 | the average player won 100% at 5000; heavier waves (Brain Eater every 4.1 s) need the lower base, and the beginner still lasts 1.5 min |
+| p5-2 | zombie base | 3000 | 2200 | the average player's median ran 4.2-4.4 min against the 4 min cap |
+| p5-2 | computer income | ×0.8 | ×0.72 | at ×0.8 the expert won 90%; at ×0.65 the average median passed 4.3 min |
+| p5-3 | plants base | 6000 | 8000 | with denser waves the expert sat at 94-95% on 6000-7000; 8000 gives 97-98% |
+| p5-4 | zombie base | 3000 | 2400 | the average player's median ran 4.25 min against the 4 min cap |
+| p5-5 | plants base | 6000 | 7500 | the expert fell to 93-95% on 5500-6500 with the denser Brain Rot trickle; 7500 gives 97-97.5% |
+| p5-6 | zombie base | 3500 | 2600 | the average player's median ran 4.4 min against the 4 min cap |
+| p5-6 | computer income | ×0.9 | ×0.85 | at ×0.9 the expert won 93-94.5%; ×0.85 gives 96.5-97.5% |
+| p5-7 | plants base | 6500 | 8000 | the denser Brain Eater trickle (every 3.4 s) took the expert to 92% at 6500; 8000 gives 96-99% |
+| p5-8 | plants base | 6000 | 10500 | goes with the King's hp 11000 (Ruling 3); at 6000 the expert won 93.5% |
+
+p5-4's income (×0.85) is as designed. The average player's win band is a recorded miss on all eight levels (plan ruling 2); see `KNOWN_MISSES` in `tests/ai/long/levelBands.ts`.
+
 **Zombies, z5 (i 33–40), the Backyard, no twist.** The road home to Lukas's treehouse: world 1's lawn, every card, every kind. The level card's picture is the treehouse growing nearer.
 
 | id | kind | the one idea | opponent / garden | cards | base hp |
@@ -143,7 +160,7 @@ All use the existing toolkit (`slam`, `summon`, `barrage`, `shield`, `strike` wi
 |---|---|---|
 | Built from | `bipedModel` as the Titan, bigger: a crystal crown matching Toby's crypt, a purple cape, a scepter; `phaseParts`: the crown lights in phase 2, the cape burns in phase 3 | plant kit, half resolution: a giant Sunflower with a crown and a leaf cape, `pupils`, petals that fold shut (`petalsL`/`petalsR`), standing before Lukas's treehouse |
 | Size | scale 3.2, half width 0, lane 2, speed 0.1 | scale 4, half width 1, column 0, guardFactor 0.5 |
-| hp | 9000, tune 8000–11000; tuned to 11000 (2026-11-26) with p5-8's plants base 9000 (the table's 6000): at 9000 hp the expert fell to 93.5–95% on bases of 6000–7200 (the base, not the King, ended his lost fights), and 9000 / 8000 left him 95–96 | 13000, tune 11000–15000 |
+| hp | 9000, tune 8000–11000; tuned to 11000 (2026-11-26) with p5-8's plants base 10500 (the table's 6000): at 9000 hp the expert fell to 93.5–95% on bases of 6000–7200 (the base, not the King, ended his lost fights), and 9000 / 8000 left him 95–96; 11000 / 9000 left him 95.5–97, 11000 / 10500 96.5–98.5 | 13000, tune 11000–15000 |
 | Shields | at 0.66 and 0.33: 7 s crystal dome, ×0.5 | at 0.66 and 0.33: 8 s petals close, ×0.5 (new `petals` variant) |
 | Phase 1 | summon 2 BE at level 2 every 8 s; scepter slam every 11 s, 400/180 | barrage of 3 seeds every 9 s, 200; summon 2 P every 12 s |
 | Phase 2 | **lava pour**: strike 3 tiles with plants, 2 s wind-up, 60, burn 4 s at 20 dps; summon 1 N every 8 s; slam every 8 s | **sunbeam**: strike 1 lane, 2.5 s wind-up, 100, burn 3 s at 15 dps; barrage of 4; summon 2 W |

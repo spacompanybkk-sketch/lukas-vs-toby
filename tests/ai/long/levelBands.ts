@@ -52,9 +52,9 @@ const TUNDRA_P4_SURVIVE = 'the expert and the average player hold the same waves
 const TUNDRA_P4_SURVIVE_STARS = 'heavier waves cost the average player 3 stars faster than wins (waves 1.3 times as heavy: average 62-72 win, 17-24% three stars, expert 88.5-93.5)';
 const TUNDRA_P4_BOSS = 'an idle player must lose, and the plants\' base hit back until it kills the Yeti: with the Yeti at 10000 hp an idle player loses on all 60 seeds up to a 14000 base (2 of 60 win at 17000), and at that base the average player keeps 8-9% three stars (a 28000 base: 40-43%, but an idle player wins 3-8 of 20 at 24000); at 6500 hp 14000 gives 43-52% three stars but an idle player wins 9-17 of 20';
 const CITADEL_SURVIVE = 'the expert and the average player hold the same waves (expert 95.5-99.5 on every block): any wave dense enough to take the average player under the band takes the expert under his 95% floor (p5-1 with Brain Eaters every 3.5 s: average 48.5, expert 92.5; p5-7 every 3 s: average 89, expert 92)';
-const CITADEL_BELT = 'a belt is played alike by the average player and the expert; every density that takes the average player down takes the expert with him (p5-3 with Brain Eaters every 3 s: average 74.5, expert 94; every 3.2 s: expert 94-95)';
+const CITADEL_BELT = 'a belt is played alike by the average player and the expert; every density that takes the average player down takes the expert with him (p5-3 with Brain Eaters every 3 s: average 74.5, expert 94; every 3.2 s on a 6000 base: expert 94-95)';
 const CITADEL_BATTLE = 'the computer\'s income is the lever and the expert falls faster than the average player (p5-4 at x1.0: average 54.5-60.5, expert 87.5-92; p5-6 at x0.9: average 74.5-76.5, expert 94-94.5); a battle\'s 3 stars need the plants\' base at 80% when the zombie base falls, which the average player does in 5-17% of seeds (a 12000 plants base on p5-2: 97% wins, 22% three stars)';
-const CITADEL_BOSS = 'the expert loses to the plants\' base falling, not to the King: at 9000 hp and a 6000-7200 base he wins 93.5-95%, at 11000 hp and a 9000 base 95.5-97% while the average player wins 95.5-98% (a base of 8000: expert 93.5-95)';
+const CITADEL_BOSS = 'the expert loses to the plants\' base falling, not to the King: at 9000 hp and a 6000-7200 base he wins 93.5-95%, at 11000 hp and a 9000 base 95.5-97%, at a 10500 base 96.5-98.5% while the average player wins 97-99% (a base of 8000: expert 93.5-95)';
 export const KNOWN_MISSES: Readonly<Record<string, string>> = {
   'z1-3 median length, beginner': `about 1.02 min: ${SHORT_BREAKTHROUGH}`,
   'z1-3 median length, average': `about 0.69 min: ${SHORT_BREAKTHROUGH}`,
@@ -120,15 +120,15 @@ export const KNOWN_MISSES: Readonly<Record<string, string>> = {
   'p5-1 average win': `93.5 / 91 / 89 (band 42.8-58.8; 3 stars 42 / 45 / 41 in the star band, expert 99.5 / 99.5 / 99): ${CITADEL_SURVIVE}`,
   'p5-2 average win': `71.5 / 73.5 / 78.5 (band 41.3-57.3; expert 98 / 96 / 98): ${CITADEL_BATTLE}`,
   'p5-2 average 3 stars': `6 / 7 / 5 (band 36.8-56.8): ${CITADEL_BATTLE}`,
-  'p5-3 average win': `83 / 81.5 / 83 (band 39.7-55.7; 3 stars 46 / 43 / 49 in the star band, expert 98 / 97 / 95.5): ${CITADEL_BELT}`,
+  'p5-3 average win': `87.5 / 84.5 / 88 (band 39.7-55.7; 3 stars 50 / 44 / 50 in the star band, expert 98 / 97 / 97.5): ${CITADEL_BELT}`,
   'p5-4 average win': `81 / 81 / 86 (band 38.2-54.2; expert 98 / 97.5 / 98): ${CITADEL_BATTLE}`,
   'p5-4 average 3 stars': `14 / 17 / 13 (band 34.5-54.5): ${CITADEL_BATTLE}`,
-  'p5-5 average win': `89.5 / 88.5 / 89.5 (band 36.6-52.6; expert 97 / 95.5 / 97): ${CITADEL_SURVIVE}`,
-  'p5-5 average 3 stars @1': `55 on block 1 (band 33.4-53.4, 1-point slack 54.4; 54 / 52 on the other blocks hold): ${CITADEL_SURVIVE}`,
+  'p5-5 average win': `92.5 / 91.5 / 92 (band 36.6-52.6; expert 97 / 97.5 / 97.5): ${CITADEL_SURVIVE}`,
+  'p5-5 average 3 stars': `58 / 57 / 56 (band 33.4-53.4; a 6500 base gave 55 / 54 / 52 but the expert at 97 / 95.5 / 97): ${CITADEL_SURVIVE}`,
   'p5-6 average win': `83 / 80 / 82.5 (band 35.1-51.1; expert 97.5 / 97.5 / 96.5): ${CITADEL_BATTLE}`,
   'p5-6 average 3 stars': `13 / 15 / 13 (band 32.3-52.3): ${CITADEL_BATTLE}`,
   'p5-7 average win': `96 / 94 / 93 (band 33.5-49.5; 3 stars 34 / 36 / 39 in the star band, expert 96 / 97.5 / 99): ${CITADEL_SURVIVE}`,
-  'p5-8 average win': `96.5 / 95.5 / 98 (boss band 27-48; 3 stars 36 / 28 / 37 in the star band, expert 97 / 95.5 / 96): ${CITADEL_BOSS}`,
+  'p5-8 average win': `98 / 97 / 99 (boss band 27-48; 3 stars 39 / 30 / 43 in the star band, expert 98.5 / 97 / 96.5): ${CITADEL_BOSS}`,
   'plants world 5: no level harder for the average player than the level two after it': 'p5-2 v p5-4: 71.5 v 81, 73.5 v 81, 78.5 v 86 (every other pair holds on every block): both are battles tuned to the lowest average win the expert allows, and p5-4\'s computer (x0.85, with Necromancers and Tridents) lets the expert through at a higher average than p5-2\'s (x0.72)',
   // The Moonlit Meadow, the zombies' world 4 (worlds-4 plan Task 7, eased by Task 10: eased for a five-year-old, Michal
   // 2026-11-25; numbers: blocks 1 / 1001 / 2001, 200 seeds each). His tap walk lost 12 of 12, so the zombie bases are
