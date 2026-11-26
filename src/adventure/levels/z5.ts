@@ -8,6 +8,11 @@ import { garden, growing, regrow } from './helpers';
  * boss follow the content design's §1 Step 5 table; the numbers (computer incomes, clocks, bases) are
  * measured with `tools/levels.ts --world 5` against the level stand-ins (worlds-5 plan Task 7 report).
  * Heroes on and spells on everywhere. No unlocks. Short and forgiving: these are the younger player's levels.
+ *
+ * Eased for a five-year-old (Michal 2026-11-25, plan Ruling 1): the child stand-in (`tools/levels.ts --who child --pace 6`)
+ * wins at least 60% of z5-1..3 and 40% of z5-4..8 on every block, so the zombie bases are 6000 on the battles, the
+ * computers' incomes are lower (x1.5, x1.0, x1.4), the breakthroughs run 300 s, the belt 330 s and z5-5's garden grows
+ * slowly (every 28 s, 9 tiles). Every value that differs from the content design is in its "Shipped values" table.
  */
 
 /** A level with nothing scripted; each entry below says only what differs. */

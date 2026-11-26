@@ -16,16 +16,17 @@ import { LANES, PLANT_COLS } from '../../src/sim/types';
  * growing garden of z5-5 and the regrowing one of z5-1, and King Sunflower at z5-8. The tuned numbers
  * (computer incomes, bases) are not pinned here: `tools/levels.ts --world 5` measures them.
  *
- * Clocks (pinned below) are the design's where tuning left them alone; a different one is recorded in
- * the spec's "Shipped values" table.
+ * Clocks (pinned below): z5-3, z5-5 and z5-6 run 300, 330 and 300 s, not the designed 240, 270 and 240 s
+ * (eased for a five-year-old, Michal 2026-11-25: the child stand-in is clock-bound there; recorded in the
+ * spec's "Shipped values" table).
  */
 const TABLE = [
   { kind: 'battle', seconds: null },
   { kind: 'battle', seconds: null },
-  { kind: 'breakthrough', seconds: 240 },
+  { kind: 'breakthrough', seconds: 300 },
   { kind: 'battle', seconds: null },
-  { kind: 'conveyor', seconds: 270 },
-  { kind: 'breakthrough', seconds: 240 },
+  { kind: 'conveyor', seconds: 330 },
+  { kind: 'breakthrough', seconds: 300 },
   { kind: 'battle', seconds: null },
   { kind: 'boss', seconds: null },
 ] as const;
