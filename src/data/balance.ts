@@ -577,12 +577,12 @@ export const BALANCE: DeepReadonly<Balance> = deepFreeze<Balance>({
           { kind: 'slam', everySeconds: 11, windupSeconds: 1.5, damage: 400, sideDamage: 180, reach: 0.6 }, // the scepter
         ],
         [
-          { kind: 'strike', everySeconds: 6, windupSeconds: 2.5, target: 'tiles', count: 3, damage: 60, status: { kind: 'burn', seconds: 4, dps: 20 } }, // the lava pour: three tiles with plants
+          { kind: 'strike', everySeconds: 6, windupSeconds: 2, target: 'tiles', count: 3, damage: 60, status: { kind: 'burn', seconds: 4, dps: 20 } }, // the lava pour: three tiles with plants
           { kind: 'summon', everySeconds: 8, unit: 'necromancer', count: 1, level: 1 },
           { kind: 'slam', everySeconds: 8, windupSeconds: 1.5, damage: 400, sideDamage: 180, reach: 0.6 },
         ],
         [
-          { kind: 'strike', everySeconds: 6, windupSeconds: 2.5, target: 'lanes', count: 1, damage: 120, status: { kind: 'burn', seconds: 4, dps: 20 } }, // the lava pour: a whole lane
+          { kind: 'strike', everySeconds: 6, windupSeconds: 2, target: 'lanes', count: 1, damage: 120, status: { kind: 'burn', seconds: 4, dps: 20 } }, // the lava pour: a whole lane
           { kind: 'summon', everySeconds: 7, unit: 'tridentZombie', count: 1, level: 1 },
           { kind: 'slam', everySeconds: 6, windupSeconds: 1.5, damage: 400, sideDamage: 180, reach: 0.6 },
         ],

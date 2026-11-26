@@ -39,12 +39,12 @@ describe('the rows (content design §2, Ruling 4)', () => {
       SLAM(11),
     ]);
     expect(king.phases![1]).toEqual([
-      { kind: 'strike', everySeconds: 6, windupSeconds: 2.5, target: 'tiles', count: 3, damage: 60, status: { kind: 'burn', seconds: 4, dps: 20 } },
+      { kind: 'strike', everySeconds: 6, windupSeconds: 2, target: 'tiles', count: 3, damage: 60, status: { kind: 'burn', seconds: 4, dps: 20 } },
       { kind: 'summon', everySeconds: 8, unit: 'necromancer', count: 1, level: 1 },
       SLAM(8),
     ]);
     expect(king.phases![2]).toEqual([
-      { kind: 'strike', everySeconds: 6, windupSeconds: 2.5, target: 'lanes', count: 1, damage: 120, status: { kind: 'burn', seconds: 4, dps: 20 } },
+      { kind: 'strike', everySeconds: 6, windupSeconds: 2, target: 'lanes', count: 1, damage: 120, status: { kind: 'burn', seconds: 4, dps: 20 } },
       { kind: 'summon', everySeconds: 7, unit: 'tridentZombie', count: 1, level: 1 },
       SLAM(6),
     ]);
@@ -108,12 +108,11 @@ function untilStrike(m: Match, windup: boolean, limit = 30 * 20): SimEvent[] {
 const everyLane = (unit: 'walnutBomb' | 'skeletonWarrior', x: number): NonNullable<MatchConfig['prepared']> =>
   [0, 1, 2, 3, 4].map((lane) => ({ unit, faction: unit === 'walnutBomb' ? 'plants' as const : 'zombies' as const, lane, x, level: 1 }));
 
-
 const withLava = (seed = 1): Partial<MatchConfig> => ({
   lawn: { ...defaultConfig(seed, BALANCE).lawn, lava: { tiles: LAVA, dps: BALANCE.twists.lava.dps, burnTicks: seconds(BALANCE.twists.lava.burnSeconds) } },
 });
 
-describe.each([['Zombie King', KING, king, 'zombies'], ['King Sunflower', SUN, sun, 'plants']] as const)('%s passes two marks', (_name, boss, row, _side) => {
+describe.each([['Zombie King', KING, king], ['King Sunflower', SUN, sun]] as const)('%s passes two marks', (_name, boss, row) => {
   it('at 66% the shield goes up and phase 2 opens; at 33% again, phase 3; the shield never re-arms at a passed mark', () => {
     const { m, boss: b } = level(boss);
     for (let i = 0; i < 30 * 3; i++) m.step();
@@ -150,7 +149,7 @@ describe('the lava pour: announced, then struck', () => {
   const scatter = (): NonNullable<MatchConfig['prepared']> =>
     [0, 1, 2, 3, 4].flatMap((lane) => [2.5, 5.5].map((x) => ({ unit: 'walnutBomb' as const, faction: 'plants' as const, lane, x, level: 1 })));
 
-  it('phase 2 picks only tiles with plants, says so 2.5 s before, then hits 3 of them: 60 damage and 4 s of burn at 20 dps', () => {
+  it('phase 2 picks only tiles with plants, says so 2 s before, then hits 3 of them: 60 damage and 4 s of burn at 20 dps', () => {
     for (const seed of [1, 2, 3]) {
       const { m, boss } = level(KING, { prepared: scatter(), ...withLava(seed) }, seed);
       boss().hp = boss().maxHp * 0.6;
@@ -166,12 +165,12 @@ describe('the lava pour: announced, then struck', () => {
       const struck = new Set(said.tiles.map((t) => `${t.lane},${t.col}`));
       let onTiles = new Set<number>();
       let blow: SimEvent[] = [];
-      for (let i = 0; i < seconds(2.5) + 5 && blow.length === 0; i++) {
+      for (let i = 0; i < seconds(2) + 5 && blow.length === 0; i++) {
         onTiles = new Set(m.state.units.filter((u) => u.faction === 'plants' && struck.has(`${u.lane},${Math.floor(u.x)}`)).map((u) => u.id));
         const events = m.step();
         if (events.some((e) => e.type === 'bossStrike' && !e.windup)) blow = events;
       }
-      expect(m.state.tick - announcedAt).toBe(seconds(2.5));
+      expect(m.state.tick - announcedAt).toBe(seconds(2));
       expect(onTiles.size).toBeGreaterThan(0);
       for (const id of onTiles) {
         const u = m.state.units.find((x) => x.id === id)!;
