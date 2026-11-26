@@ -510,9 +510,14 @@ function prepareLawn(def: LevelDef): LawnConfig {
 
 // Worlds step 5, Task 3 (plan Ruling 7): the lava pan on stand-in levels (`world5Lessons.ts`).
 describe('p5-1 in TEACHES: the Citadel lesson', () => {
-  it('is one twist step, tapped away; z5-1 has no row (the zombies\' Backyard has no lava of its own)', () => {
+  it('is one twist step, tapped away; the real z5-1 has no row and no twist (the zombies\' Backyard has no lava of its own)', () => {
     expect(TEACHES['p5-1']).toEqual([{ id: 'p5-1.lava', show: 'twist', until: 'tapped' }]);
     expect(TEACHES['z5-1']).toBeUndefined();
+    const real = levelById('z5-1')!;
+    expect(real.twist).toBeUndefined();
+    expect(real.teaches).toBeNull();
+    expect(w5Controller(real).tutorial).toBeNull();
+    expect(w5Controller(real).match.state.config.lawn.lava?.tiles ?? []).toHaveLength(0);
   });
 
   it('twistShown picks lava on a lava lawn by the step id, and by default after fog, ice and rocks', () => {
@@ -541,7 +546,6 @@ describe('p5-1 in TEACHES: the Citadel lesson', () => {
 
 describe.each([
   ['p5-1', 'plants', 'peashooter'],
-  ['z5-1', 'zombies', 'brainEater'],
 ] as const)('%s: the %s lava pan', (id, side, card) => {
   const def = W5[id]!;
   const step = `${id}.lava`;

@@ -51,9 +51,10 @@ describe('a save from before world 5', () => {
     expect(nextLevel(saveWith(WITH_W5), side, WITH_W5)).toBeNull();
   });
 
-  it('the shipped levels name a world 5 only when it exists: the plants\' eight (p5-1..8), the zombies\' once z5 is written', () => {
+  it('the shipped levels name a world 5 on both sides: the plants\' eight (p5-1..8) and the zombies\' eight (z5-1..8)', () => {
     expect(levelsFor('plants', 5).map((l) => l.id)).toEqual(Array.from({ length: 8 }, (_, i) => `p5-${i + 1}`));
     expect(levelsFor('plants', 5).every((l) => l.world === 5 && l.side === 'plants')).toBe(true);
+    expect(levelsFor('zombies', 5).map((l) => l.id)).toEqual(Array.from({ length: 8 }, (_, i) => `z5-${i + 1}`));
     expect(levelsFor('zombies', 5).every((l) => l.world === 5 && l.side === 'zombies')).toBe(true);
   });
 
@@ -61,6 +62,13 @@ describe('a save from before world 5', () => {
     const plants = LEVELS.filter((l) => l.side === 'plants');
     expect(nextLevel(saveWith(plants, (l) => l.id !== 'p5-8'), 'plants', plants)?.id).toBe('p5-8');
     expect(nextLevel(saveWith(plants), 'plants', plants)).toBeNull();
+  });
+
+  it('with the real z5 on the map, the zombies\' finale is z5-8 and nothing is next after it', () => {
+    const zombies = LEVELS.filter((l) => l.side === 'zombies');
+    expect(zombies.at(-1)!.id).toBe('z5-8');
+    expect(nextLevel(saveWith(zombies, (l) => l.id !== 'z5-8'), 'zombies', zombies)?.id).toBe('z5-8');
+    expect(nextLevel(saveWith(zombies), 'zombies', zombies)).toBeNull();
   });
 });
 
