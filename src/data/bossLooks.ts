@@ -143,7 +143,8 @@ const SHIPPED = {
   },
 } satisfies Record<'brainTitan' | 'elderOak', BossLook>;
 
-export const BOSS_LOOK: Record<BossKey, BossLook> = {
+/** The looks of the bosses of worlds 1 to 4. */
+const OLDER_LOOKS: Record<Exclude<BossKey, 'zombieKing' | 'kingSunflower'>, BossLook> = {
   ...SHIPPED,
   sandPharaoh: {
     // The model is a unit's voxels, a good deal bigger than the Titan.
@@ -375,4 +376,14 @@ export const BOSS_LOOK: Record<BossKey, BossLook> = {
       barrage: 'sporeBomb',
     },
   },
+};
+
+/**
+ * Every boss's look. The world-5 rows are STUBS (worlds-5 plan Task 1): the Yeti's and the Glowcap's looks
+ * and sounds until Task 2 gives the Zombie King and the King Sunflower their own.
+ */
+export const BOSS_LOOK: Record<BossKey, BossLook> = {
+  ...OLDER_LOOKS,
+  zombieKing: OLDER_LOOKS.yeti,
+  kingSunflower: OLDER_LOOKS.glowcap,
 };

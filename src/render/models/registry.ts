@@ -79,6 +79,9 @@ export const BOSS_MODELS: Readonly<Record<BossKey, ModelDef>> = {
   cactusKing,
   yeti,
   glowcap,
+  // Stand-ins until worlds-5 Task 2 builds the real models: the Yeti's and the Glowcap's, under the new keys.
+  zombieKing: { ...yeti, key: 'zombieKing' },
+  kingSunflower: { ...glowcap, key: 'kingSunflower' },
 };
 
 for (const def of [peashooter, sunflower, walnutBomb, potatoMine, kernelPult, mangoPult, avocadoBunker, torchwood, cherryBomber, pumpkinSquash, brainEater, veryFastWalker, skeletonWarrior, desertZombie, skeletonArcher, hotTopic, cowboyZombie, necromancer, tridentZombie, brainRot, boneMinion, ...Object.values(BOSS_MODELS)]) registerModel(def);

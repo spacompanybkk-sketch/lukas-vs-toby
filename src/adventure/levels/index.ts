@@ -4,14 +4,16 @@ import { BACKYARD } from './backyard';
 import { P2 } from './p2';
 import { P3 } from './p3';
 import { P4 } from './p4';
+import { P5 } from './p5';
 import { Z2 } from './z2';
 import { Z3 } from './z3';
 import { Z4 } from './z4';
+import { Z5 } from './z5';
 
 import { TEACHES } from './teaches';
 
-/** The per-world level files, joined (world 5 joins with its content plan). */
-const ALL: readonly LevelDef[] = [...BACKYARD, ...P2, ...Z2, ...P3, ...Z3, ...P4, ...Z4];
+/** The per-world level files, joined. */
+const ALL: readonly LevelDef[] = [...BACKYARD, ...P2, ...Z2, ...P3, ...Z3, ...P4, ...Z4, ...P5, ...Z5];
 
 /** Every Adventure level there is, each with its tutorial from `TEACHES` (a level's own `teaches` when the map has none). */
 export const LEVELS: readonly LevelDef[] = ALL.map((def) => {

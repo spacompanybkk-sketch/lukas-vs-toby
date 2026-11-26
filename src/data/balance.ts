@@ -561,6 +561,55 @@ export const BALANCE: DeepReadonly<Balance> = deepFreeze<Balance>({
         ],
       ],
     },
+    // The world-5 bosses: STUBS (worlds-5 plan Task 1, content design §2 phase-1 numbers, Ruling 4 patterns);
+    // Task 4 tunes hp and the numbers. King hp guide 8000-11000, Sunflower 11000-15000.
+    zombieKing: {
+      recharge: 0, hp: 9000, armor: 0, speed: 0.1,
+      melee: { damage: 40, interval: 1.5, reach: 0.6 },
+      maxStunSeconds: 1, stunFalloff: 0.5, stunWindowSeconds: 10, hitCap: 0.1,
+      patterns: [
+        { kind: 'shield', everySeconds: 0, atHealth: [0.66, 0.33], seconds: 6, damageFactor: 0.5, bouncesStraight: true }, // the crystal dome
+      ],
+      phases: [
+        [
+          { kind: 'summon', everySeconds: 8, unit: 'veryFastWalker', count: 3, level: 1 },
+          { kind: 'slam', everySeconds: 11, windupSeconds: 1.5, damage: 380, sideDamage: 160, reach: 0.6 },
+        ],
+        [
+          { kind: 'strike', everySeconds: 6, windupSeconds: 2.5, target: 'tiles', count: 3, damage: 40, status: { kind: 'burn', seconds: 4, dps: 20 } }, // the lava pour: three tiles
+          { kind: 'summon', everySeconds: 5, unit: 'veryFastWalker', count: 2, level: 2 },
+          { kind: 'slam', everySeconds: 7, windupSeconds: 1.5, damage: 380, sideDamage: 160, reach: 0.6 },
+        ],
+        [
+          { kind: 'strike', everySeconds: 6, windupSeconds: 2.5, target: 'lanes', count: 1, damage: 120, status: { kind: 'burn', seconds: 4, dps: 20 } }, // the lava pour: one lane
+          { kind: 'summon', everySeconds: 5, unit: 'skeletonWarrior', count: 2, level: 2 },
+          { kind: 'slam', everySeconds: 6, windupSeconds: 1.5, damage: 380, sideDamage: 160, reach: 0.6 },
+        ],
+      ],
+    },
+    kingSunflower: {
+      recharge: 0, hp: 13000, armor: 0, speed: 0,
+      maxStunSeconds: 1, stunFalloff: 0.5, stunWindowSeconds: 10, hitCap: 0.1, col: 0, guardFactor: 0.5,
+      patterns: [
+        { kind: 'shield', everySeconds: 0, atHealth: [0.66, 0.33], seconds: 8, damageFactor: 0.5, bouncesStraight: false }, // the petals
+      ],
+      phases: [
+        [
+          { kind: 'barrage', everySeconds: 9, count: 3, damage: 180, splash: 0, speed: 5 }, // seed barrage
+          { kind: 'summon', everySeconds: 12, unit: 'peashooter', count: 2, level: 1, minCol: 1, maxCol: 4 },
+        ],
+        [
+          { kind: 'strike', everySeconds: 6, windupSeconds: 2.5, target: 'lanes', count: 1, damage: 100, status: { kind: 'burn', seconds: 3, dps: 15 } }, // the sunbeam: one lane
+          { kind: 'barrage', everySeconds: 7, count: 4, damage: 180, splash: 0, speed: 5 },
+          { kind: 'summon', everySeconds: 14, unit: 'avocadoBunker', count: 1, level: 1, minCol: 2, maxCol: 5 },
+        ],
+        [
+          { kind: 'strike', everySeconds: 6, windupSeconds: 2.5, target: 'lanes', count: 2, damage: 100, status: { kind: 'burn', seconds: 3, dps: 15 } }, // the sunbeam: two lanes
+          { kind: 'barrage', everySeconds: 7, count: 4, damage: 180, splash: 0, speed: 5 },
+          { kind: 'summon', everySeconds: 12, unit: 'walnutBomb', count: 2, level: 1, minCol: 2, maxCol: 5 },
+        ],
+      ],
+    },
   },
   endless: {
     // Task 8, measured (tools/levels.ts --free, 200 seeds, four blocks): survive, the wave reached

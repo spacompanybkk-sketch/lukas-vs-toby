@@ -44,6 +44,8 @@ export const BOSS_DEMO: Record<BossKey, BossConfig> = {
   cactusKing: { key: 'cactusKing', faction: 'plants', lane: 2 },
   yeti: { key: 'yeti', faction: 'zombies', lane: 2 },
   glowcap: { key: 'glowcap', faction: 'plants', lane: 2 },
+  zombieKing: { key: 'zombieKing', faction: 'zombies', lane: 2 },
+  kingSunflower: { key: 'kingSunflower', faction: 'plants', lane: 2 },
 };
 
 const plant = (unit: PreparedUnit['unit'], lane: number, col: number, level = 1): PreparedUnit =>
@@ -110,6 +112,9 @@ const DEMO_LAWN: Record<BossKey, LawnConfig> = {
   // The Tundra's ice on the Yeti's own lane and the two outer ones (as p4-8), the Meadow's fog 5 for the Glowcap (as z4-8).
   yeti: { ...NO_TWIST, ice: { lanes: [0, 2, 4], speed: 1.6 } },
   glowcap: { ...NO_TWIST, fog: 5 },
+  // The world-5 bosses fight on a plain lawn until their lava arrives (worlds-5 Tasks 2 and 4).
+  zombieKing: NO_TWIST,
+  kingSunflower: NO_TWIST,
 };
 
 /** The demo's setup: mode 'boss' with `boss`, the plain opponent above, no energy to spend, sudden death off. */
