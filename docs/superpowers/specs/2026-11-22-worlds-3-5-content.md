@@ -143,7 +143,7 @@ All use the existing toolkit (`slam`, `summon`, `barrage`, `shield`, `strike` wi
 |---|---|---|
 | Built from | `bipedModel` as the Titan, bigger: a crystal crown matching Toby's crypt, a purple cape, a scepter; `phaseParts`: the crown lights in phase 2, the cape burns in phase 3 | plant kit, half resolution: a giant Sunflower with a crown and a leaf cape, `pupils`, petals that fold shut (`petalsL`/`petalsR`), standing before Lukas's treehouse |
 | Size | scale 3.2, half width 0, lane 2, speed 0.1 | scale 4, half width 1, column 0, guardFactor 0.5 |
-| hp | 9000, tune 8000–11000 | 13000, tune 11000–15000 |
+| hp | 9000, tune 8000–11000; tuned to 11000 (2026-11-26) with p5-8's plants base 9000 (the table's 6000): at 9000 hp the expert fell to 93.5–95% on bases of 6000–7200 (the base, not the King, ended his lost fights), and 9000 / 8000 left him 95–96 | 13000, tune 11000–15000 |
 | Shields | at 0.66 and 0.33: 7 s crystal dome, ×0.5 | at 0.66 and 0.33: 8 s petals close, ×0.5 (new `petals` variant) |
 | Phase 1 | summon 2 BE at level 2 every 8 s; scepter slam every 11 s, 400/180 | barrage of 3 seeds every 9 s, 200; summon 2 P every 12 s |
 | Phase 2 | **lava pour**: strike 3 tiles with plants, 2 s wind-up, 60, burn 4 s at 20 dps; summon 1 N every 8 s; slam every 8 s | **sunbeam**: strike 1 lane, 2.5 s wind-up, 100, burn 3 s at 15 dps; barrage of 4; summon 2 W |

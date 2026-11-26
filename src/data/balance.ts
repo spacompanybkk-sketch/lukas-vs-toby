@@ -564,7 +564,7 @@ export const BALANCE: DeepReadonly<Balance> = deepFreeze<Balance>({
     // The world-5 bosses (worlds-5 plan Task 4, content design §2, Ruling 4): the spec's table numbers, the
     // plan's open pattern numbers. Tunable in Tasks 6-7 with hp (King 8000-11000, Sunflower 11000-15000).
     zombieKing: {
-      recharge: 0, hp: 9000, armor: 0, speed: 0.1,
+      recharge: 0, hp: 11000, armor: 0, speed: 0.1,
       // The same bare-hand blow as every walking boss (Titan, Yeti): its slam is the real attack; the stub's copy of the Yeti's block is kept on purpose.
       melee: { damage: 40, interval: 1.5, reach: 0.6 },
       maxStunSeconds: 1, stunFalloff: 0.5, stunWindowSeconds: 10, hitCap: 0.1,

@@ -40,7 +40,7 @@ export const P5: LevelDef[] = [
     // The one idea: lava burns, so don't plant on it; zombies burn walking over it. Brain Eaters and
     // Desert Zombies trickle down lanes 1-3 (past the lava); a flag at 105 s.
     ...base('p5-1', 1), side: 'plants', kind: 'survive', cards: TEN,
-    seconds: 150, baseHp: { plants: 3500 }, twist: { lavaTiles: lava([[1, 5], [2, 6], [3, 5]]) },
+    seconds: 150, baseHp: { plants: 4200 }, twist: { lavaTiles: lava([[1, 5], [2, 6], [3, 5]]) },
     waves: [
       ...trickle('brainEater', 20, 4.1, 20, [1, 2, 3]),
       ...trickle('desertZombie', 35, 10, 9, [2, 1, 3]),
