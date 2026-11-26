@@ -4,6 +4,7 @@ import { cactusKing } from './bosses/cactusKing';
 import { elderOak } from './bosses/elderOak';
 import { frostMelon } from './bosses/frostMelon';
 import { glowcap } from './bosses/glowcap';
+import { kingSunflower } from './bosses/kingSunflower';
 import { moonHowler } from './bosses/moonHowler';
 import { sandPharaoh } from './bosses/sandPharaoh';
 import { yeti } from './bosses/yeti';
@@ -81,8 +82,7 @@ export const BOSS_MODELS: Readonly<Record<BossKey, ModelDef>> = {
   yeti,
   glowcap,
   zombieKing,
-  // STUB (worlds-5 plan Task 1): the Glowcap's model under its own key until King Sunflower's commit.
-  kingSunflower: { ...glowcap, key: 'kingSunflower' },
+  kingSunflower,
 };
 
 for (const def of [peashooter, sunflower, walnutBomb, potatoMine, kernelPult, mangoPult, avocadoBunker, torchwood, cherryBomber, pumpkinSquash, brainEater, veryFastWalker, skeletonWarrior, desertZombie, skeletonArcher, hotTopic, cowboyZombie, necromancer, tridentZombie, brainRot, boneMinion, ...Object.values(BOSS_MODELS)]) registerModel(def);

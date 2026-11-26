@@ -9,10 +9,12 @@ import { Voice, makeNoise } from '../../../src/audio/synth';
 import { BALANCE } from '../../../src/data/balance';
 import { BOSS_LOOK } from '../../../src/data/bossLooks';
 import { BattleView } from '../../../src/render/battle/BattleView';
-import { POUR_SPLASH_SECONDS } from '../../../src/render/battle/BossFx';
+import { POUR_SPLASH_SECONDS, throwsFrozenMelons, throwsNeedles, throwsSeeds, throwsSporeBombs } from '../../../src/render/battle/BossFx';
 import { Effects } from '../../../src/render/fx/Effects';
+import { kingSunflower } from '../../../src/render/models/bosses/kingSunflower';
 import { CROWN_BODY, CROWN_TIP, zombieKing } from '../../../src/render/models/bosses/zombieKing';
 import { FX } from '../../../src/render/fx/fxPalette';
+import { SEED_SIZE, SEED_TRAIL, makeFrozenMelon, makeNeedle, makeSeed, makeSporeBomb } from '../../../src/render/models/props';
 import { BOSS_MODELS, getModelDef } from '../../../src/render/models/registry';
 import { buildParts, modelStats } from '../../../src/render/voxel/build';
 import { bossDemoConfig, demoBalance } from '../../../src/scenes/bossScript';
@@ -23,9 +25,9 @@ import { FakeAudioContext } from '../../audio/fakeAudioContext';
 import { allocationsIn } from '../allocations';
 import { DT, bossStage, digest, partShown, shown } from './stage';
 
-// Step 5 (Dark Citadel and the Backyard finale) Task 2: the Zombie King, its model, its shows on the lawn (the crystal
-// dome, the lava pour and its splash, the crown that lights at the first mark and the cape that burns at the second), its
-// two sounds and its first-use warm-up (King Sunflower's tests follow in its own commit). Only what is new: the
+// Step 5 (Dark Citadel and the Backyard finale) Task 2: the Zombie King and King Sunflower, their models, their shows on
+// the lawn (the crystal dome and the petals, the lava pour and the sunbeam, the crown that lights at the first mark and
+// the cape that burns at the second, the seeds), their four sounds and their first-use warm-up. Only what is new: the
 // every-boss look and sound loops of bossLooks.test.ts and bossWorld3.test.ts already run over both keys. Driven by
 // events, pinning no hp (the level tasks tune it).
 
@@ -101,6 +103,13 @@ describe('the world-5 rows are their own', () => {
     expect(BOSS_LOOK.zombieKing).toMatchObject({ scale: 3.2, call: 'kingRoar', defeat: 'kingDefeat' });
   });
 
+  it('King Sunflower is not the Glowcap: its own look, face, bar, scale and sounds', () => {
+    expect(BOSS_LOOK.kingSunflower).not.toEqual(BOSS_LOOK.glowcap);
+    expect(BOSS_LOOK.kingSunflower.face).not.toEqual(BOSS_LOOK.glowcap.face);
+    expect(BOSS_LOOK.kingSunflower.bar).not.toEqual(BOSS_LOOK.glowcap.bar);
+    expect(BOSS_LOOK.kingSunflower).toMatchObject({ scale: 4, call: 'sunflowerBeam', defeat: 'sunflowerDefeat' });
+  });
+
   it('the King\'s shield is the dome in crystal purple, its blow the lava pour, its parts per phase', () => {
     const king = BOSS_LOOK.zombieKing.fx;
     expect(king.shield).toBe('dome');
@@ -116,10 +125,30 @@ describe('the world-5 rows are their own', () => {
     }
   });
 
+  it('King Sunflower\'s shield is the petals and its barrage the seed; no older row has petals', () => {
+    const sunflower = BOSS_LOOK.kingSunflower.fx;
+    expect(sunflower.shield).toBe('petals');
+    expect(sunflower.barrage).toBe('seed');
+    expect(sunflower.strikeBlow).toBeUndefined(); // no new blow model: the sunbeam is the shared burn warning, a gold blow
+    expect(sunflower.strikeWarnings?.burn?.blow).toBe('#FFD23D');
+    expect(sunflower.domeTint).toBeUndefined();
+    for (const key of EIGHT) expect(BOSS_LOOK[key].fx.shield === 'petals', key).toBe(false);
+  });
+
+  it('only King Sunflower throws seeds', () => {
+    expect(throwsSeeds('kingSunflower')).toBe(true);
+    for (const other of ['zombieKing', 'glowcap', 'yeti', 'frostMelon', 'cactusKing', 'elderOak', 'brainTitan', 'peashooter'] as const) {
+      expect(throwsSeeds(other), other).toBe(false);
+    }
+    expect(throwsSporeBombs('kingSunflower')).toBe(false);
+    expect(throwsFrozenMelons('kingSunflower')).toBe(false);
+    expect(throwsNeedles('kingSunflower')).toBe(false);
+    expect(throwsSeeds('elderOak')).toBe(false);
+  });
 });
 
-describe('the two sounds', () => {
-  const NAMES: SfxName[] = ['kingRoar', 'kingDefeat'];
+describe('the four sounds', () => {
+  const NAMES: SfxName[] = ['kingRoar', 'kingDefeat', 'sunflowerBeam', 'sunflowerDefeat'];
 
   function render(name: SfxName, pitch = 1): { length: number; peak: number; sources: number } {
     const ctx = new FakeAudioContext();
@@ -136,8 +165,8 @@ describe('the two sounds', () => {
       expect(SFX_NAMES, name).toContain(name);
       expect(PRIORITY[name], name).toBe(3);
     }
-    expect(new Set(NAMES).size).toBe(2);
-    expect(new Set(NAMES.map((n) => SFX[n])).size).toBe(2);
+    expect(new Set(NAMES).size).toBe(4);
+    expect(new Set(NAMES.map((n) => SFX[n])).size).toBe(4);
     const others = SFX_NAMES.filter((n) => !NAMES.includes(n));
     for (const name of NAMES) for (const other of others) expect(SFX[name], `${name} / ${other}`).not.toBe(SFX[other]);
   });
@@ -153,7 +182,7 @@ describe('the two sounds', () => {
     }
   });
 
-  it.each([['zombieKing', 'kingRoar', 'kingDefeat', 'plants']] as const)(
+  it.each([['zombieKing', 'kingRoar', 'kingDefeat', 'plants'], ['kingSunflower', 'sunflowerBeam', 'sunflowerDefeat', 'zombies']] as const)(
     '%s: its call on its patterns and as its strike winds up, its sting when beaten, none of the other bosses\'',
     (key, call, defeat, player) => {
       const m = new Match(bossDemoConfig(key, 1), demoBalance(key));
@@ -216,6 +245,32 @@ describe('the Zombie King\'s model', () => {
     expect(glow).toHaveLength(3);
     const dimmest = Math.min(...glow.map((b) => b.emissive ?? 0));
     for (const b of crown) expect(dimmest).toBeGreaterThan(b.emissive ?? 0);
+  });
+});
+
+describe('King Sunflower\'s model', () => {
+  it(`builds, is the registry's, has one look and costs at most ${BOSS_TRIANGLES} triangles, its hidden parts counted`, () => {
+    expect(() => buildParts(kingSunflower, 1)).not.toThrow();
+    expect(BOSS_MODELS.kingSunflower).toBe(kingSunflower);
+    expect(getModelDef('kingSunflower')).toBe(kingSunflower);
+    expect(kingSunflower.key).toBe('kingSunflower');
+    expect(kingSunflower.singleLevel).toBe(true);
+    expect(modelStats(kingSunflower, 1).triangles).toBeLessThanOrEqual(BOSS_TRIANGLES);
+  });
+
+  it('has the parts the view drives (pupils that follow, two hidden plates of petals) and the clips its shows play', () => {
+    for (const clip of ['idle', 'shoot', 'cheer', 'ability', 'die', 'hit', 'spawn'] as const) expect(kingSunflower.clips[clip], clip).toBeDefined();
+    expect(kingSunflower.clips.cheer?.loop).toBe(true); // held through the sunbeam's wind-up
+    for (const name of ['petalsL', 'petalsR']) expect(kingSunflower.parts.find((p) => p.name === name)?.hidden, name).toBe(true);
+    expect(kingSunflower.parts.some((p) => p.name === 'pupils')).toBe(true);
+    expect(BOSS_LOOK.kingSunflower.fx.strike).toBe('cheer');
+  });
+
+  it('wears a gold crown and a cape of leaves', () => {
+    const colors = (part: string): string[] => (kingSunflower.parts.find((p) => p.name === part)?.boxes ?? []).map((b) => b.color);
+    expect(colors('flower')).toContain('levelGold');
+    expect(colors('cape').length).toBeGreaterThan(3);
+    expect(colors('cape').every((c) => c.startsWith('leaf'))).toBe(true);
   });
 });
 
@@ -479,6 +534,229 @@ describe('the Zombie King on the lawn', () => {
   });
 });
 
+// ---- King Sunflower on the lawn -----------------------------------------------------------------------
+
+describe('King Sunflower on the lawn', () => {
+  it('stands at the plant base on the Backyard\'s plain lawn (the demo), its hp pinned, its patterns the shipped ones', () => {
+    const c = bossDemoConfig('kingSunflower', 1);
+    expect(c.boss).toEqual({ key: 'kingSunflower', faction: 'plants', lane: 2 });
+    expect(c.lawn.lava).toBeNull();
+    expect(c.lawn.fog).toBeNull();
+    expect(c.lawn.ice).toBeNull();
+    expect(c.lawn.rocks).toEqual([]);
+    const row = demoBalance('kingSunflower').bosses.kingSunflower;
+    expect(row.phases).toEqual(BALANCE.bosses.kingSunflower.phases);
+    expect(row.patterns).toEqual(BALANCE.bosses.kingSunflower.patterns);
+  });
+
+  it('is drawn four times a unit\'s size with its petals hidden as it comes on, no dome', () => {
+    const s = bossStage('kingSunflower');
+    s.play(1);
+    const id = s.boss().id;
+    expect(s.view.unit(id)?.bulk).toBe(4);
+    for (const name of ['petalsL', 'petalsR']) expect(partShown(s.view, id, name), name).toBe(false);
+    expect(shown(s.scene, 'boss-shield-dome')).toBe(0);
+  });
+
+  it('its shield is the petals (its own gold chips, no dome, no sand): shut from the state, hits throw chips, then gone', () => {
+    const s = bossStage('kingSunflower');
+    s.until((e) => e.type === 'bossPhase');
+    s.play(0.1);
+    const id = s.boss().id;
+    expect(s.view.bossFx.shielded).toBe(true);
+    expect(s.view.bossFx.barkShut).toBe(true);
+    expect(partShown(s.view, id, 'petalsL')).toBe(true);
+    expect(partShown(s.view, id, 'petalsR')).toBe(true);
+    expect(shown(s.scene, 'boss-shield-dome')).toBe(0);
+    expect(shown(s.scene, 'boss-sand-ring')).toBe(0);
+    const burst = vi.spyOn(s.fx, 'burst');
+    s.play(0.4); // the clap
+    const chips = BOSS_LOOK.kingSunflower.fx.plateChips!.map((c) => parseInt(c.slice(1), 16));
+    expect(burst.mock.calls.some((c) => c[1] !== undefined && (c[1] as number[]).every((v, i) => v === chips[i]))).toBe(true);
+    s.play(8.2);
+    expect(s.view.bossFx.shielded).toBe(false);
+    expect(partShown(s.view, id, 'petalsL')).toBe(false);
+    expect(partShown(s.view, id, 'petalsR')).toBe(false);
+  });
+
+  it('the petals open and close cleanly twice: shut at the first mark and the second, open between and after, the halves apart as they start', () => {
+    const s = bossStage('kingSunflower');
+    s.play(1);
+    const id = (): number => s.boss().id;
+    const shut = (): [boolean, boolean, boolean] => [partShown(s.view, id(), 'petalsL'), partShown(s.view, id(), 'petalsR'), s.view.bossFx.barkShut];
+    expect(shut().every((v) => !v)).toBe(true);
+    for (const phase of [1, 2]) {
+      s.until((e) => e.type === 'bossPhase');
+      s.play(0.02);
+      expect(s.boss().phase).toBe(phase);
+      expect(shut()).toEqual([true, true, true]);
+      // The left half starts out beside the face (towards −z) and meets the right in the middle.
+      const left = s.view.unit(id())!.model.root.getObjectByName('petalsL')!;
+      const apart = left.position.z;
+      s.play(0.5);
+      expect(left.position.z).toBeGreaterThan(apart);
+      // The demo's garden would beat it under its second shield: more health (still under the last mark) lets it run out.
+      if (phase === 2) {
+        s.boss().maxHp = 40000;
+        s.boss().hp = 12800;
+      }
+      s.play(8.2);
+      expect(shut()).toEqual([false, false, false]);
+    }
+  });
+
+  it('the petals are gone when it is beaten mid shield, and after a snapshot from before the shield is restored into the view', () => {
+    const s = bossStage('kingSunflower');
+    s.play(1);
+    const early = s.match.snapshot();
+    s.until((e) => e.type === 'bossPhase');
+    s.play(0.5);
+    const id = s.boss().id;
+    expect(partShown(s.view, id, 'petalsL')).toBe(true);
+    const restored = Match.restore(early, s.balance);
+    s.view.applyEvents([], restored.state);
+    s.view.frame(restored.state, 0.5, DT, 99);
+    expect(s.view.bossFx.shielded).toBe(false);
+    expect(partShown(s.view, id, 'petalsL')).toBe(false);
+    s.view.applyEvents([], s.match.state);
+    s.frames(2);
+    expect(partShown(s.view, id, 'petalsL')).toBe(true);
+    const boss = s.boss();
+    boss.hp = 0;
+    const events = s.match.step();
+    s.view.applyEvents(events.filter((e) => e.type !== 'matchEnded'), s.match.state);
+    s.frames(10);
+    expect(s.view.bossFx.shielded).toBe(false);
+    expect(s.view.bossFx.barkShut).toBe(false);
+    expect(partShown(s.view, id, 'petalsL')).toBe(false);
+    expect(partShown(s.view, id, 'petalsR')).toBe(false);
+    expect(s.view.unit(boss.id)?.model.clip).toBe('die');
+  });
+
+  it('a new view that joins mid shield shows the petals shut from the state', () => {
+    const s = bossStage('kingSunflower');
+    s.until((e) => e.type === 'bossPhase');
+    s.play(0.5);
+    const restored = Match.restore(s.match.snapshot(), s.balance);
+    const lateScene = new Scene();
+    const late = new BattleView(lateScene, s.camera, s.lawn, s.fx, 'zombies', { balance: s.balance });
+    late.applyEvents([], restored.state);
+    late.frame(restored.state, 0.5, DT, 0);
+    expect(late.bossFx.shielded).toBe(true);
+    late.dispose();
+  });
+
+  it('its barrage flies sunflower seeds, no acorns, each with a landing mark; they are pooled and trail gold dust', () => {
+    const s = bossStage('kingSunflower');
+    const seeds = (): Set<Object3D> => {
+      const out = new Set<Object3D>();
+      s.scene.traverse((o) => { if (o.name === 'projectile-seed') out.add(o); });
+      return out;
+    };
+    s.until((e) => e.type === 'bossPattern' && e.kind === 'barrage');
+    s.play(0.4);
+    const flying = s.match.state.projectiles.filter((p) => p.kind === 'acorn').length;
+    expect(flying).toBeGreaterThan(0);
+    expect(shown(s.scene, 'projectile-seed')).toBe(flying);
+    for (const other of ['projectile-acorn', 'projectile-needle', 'projectile-frozen-melon', 'projectile-spore-bomb']) expect(shown(s.scene, other), other).toBe(0);
+    expect(shown(s.scene, 'boss-acorn-mark')).toBe(flying);
+    const trail = vi.spyOn(s.fx, 'trail');
+    s.frames(2);
+    expect(trail.mock.calls.some((c) => c[1] === SEED_TRAIL)).toBe(true);
+    const first = seeds();
+    s.play(6);
+    expect(shown(s.scene, 'projectile-seed')).toBe(0);
+    s.until((e) => e.type === 'bossPattern' && e.kind === 'barrage');
+    s.play(0.4);
+    for (const o of seeds()) expect(first.has(o)).toBe(true);
+  });
+
+  it('the older barrages are as they were (melons, needles, spore bombs, no seeds)', () => {
+    for (const [key, name] of [['frostMelon', 'projectile-frozen-melon'], ['cactusKing', 'projectile-needle'], ['glowcap', 'projectile-spore-bomb']] as const) {
+      const s = bossStage(key);
+      s.until((e) => e.type === 'bossPattern' && e.kind === 'barrage');
+      s.play(0.4);
+      expect(shown(s.scene, name), key).toBeGreaterThan(0);
+      expect(shown(s.scene, 'projectile-seed'), key).toBe(0);
+    }
+  });
+
+  it('the sunbeam: a whole lane is warned of in burn orange (the shared warning) while the flower swells (`cheer`), then lands in gold and burns', () => {
+    const s = bossStage('kingSunflower');
+    s.until((e) => e.type === 'bossPhase');
+    const said = s.until((e) => e.type === 'bossStrike' && e.windup) as Extract<SimEvent, { type: 'bossStrike' }> | null;
+    expect(said?.tiles).toHaveLength(COLS);
+    expect(new Set(said!.tiles.map((t) => t.lane)).size).toBe(1);
+    s.play(0.3);
+    const id = s.boss().id;
+    expect(s.view.bossFx.striking).toBe(true);
+    expect(s.view.bossFx.strikeTileCount).toBe(COLS);
+    expect(shown(s.scene, 'boss-strike-tile')).toBe(COLS);
+    expect(shown(s.scene, 'boss-boulder')).toBe(0);
+    expect(shown(s.scene, 'boss-pour-stream')).toBe(0);
+    expect(s.view.unit(id)?.model.clip).toBe('cheer');
+    let frame: MeshBasicMaterial | null = null;
+    let fill: MeshBasicMaterial | null = null;
+    s.scene.traverse((o) => {
+      if (o.name === 'boss-strike-tile') frame = (o as unknown as { material: MeshBasicMaterial }).material;
+      if (o.name === 'boss-strike-fill') fill = (o as unknown as { material: MeshBasicMaterial }).material;
+    });
+    expect(hex(frame!)).toBe('#FF6A00');
+    expect(hex(fill!)).toBe('#FF6A00');
+    expect((fill as unknown as MeshBasicMaterial).opacity).toBeCloseTo(0.38, 5);
+    const fx = s.view.bossFx as unknown as { ditherA: unknown };
+    expect(fx.ditherA).toBeNull(); // solid blinking tiles
+    const ring = vi.spyOn(s.fx, 'ring');
+    s.until((e) => e.type === 'bossStrike' && !e.windup);
+    expect(ring.mock.calls.filter((c) => c[1] === 0xffd23d)).toHaveLength(COLS);
+    s.play(0.1);
+    expect(shown(s.scene, 'boss-strike-tile')).toBe(0);
+    expect(s.match.state.units.some((u) => u.faction === 'zombies' && u.burn > 0)).toBe(true);
+  });
+
+  it('its pupils follow the nearest zombie across the lanes', () => {
+    const s = bossStage('kingSunflower');
+    s.play(1);
+    const view = s.view.unit(s.boss().id)!;
+    const shift = vi.spyOn(view, 'shiftPart');
+    s.play(3);
+    const pupils = shift.mock.calls.filter((c) => c[0] === 'pupils');
+    expect(pupils.length).toBeGreaterThan(0);
+    expect(pupils.some((c) => c[3] !== 0)).toBe(true);
+  });
+
+  it('falls drooping: its wilt plays and it breaks into petal, crown and leaf chips across its three lanes', () => {
+    const s = bossStage('kingSunflower');
+    s.play(2);
+    const boss = s.boss();
+    boss.hp = 0;
+    const events = s.match.step();
+    s.view.applyEvents(events.filter((e) => e.type !== 'matchEnded'), s.match.state);
+    s.frames(10);
+    expect(s.view.unit(boss.id)?.model.clip).toBe('die');
+    const lanes: number[] = [];
+    const original = s.fx.debris.bind(s.fx);
+    const debris = vi.spyOn(s.fx, 'debris').mockImplementation((at, colors, count) => {
+      lanes.push(at.z);
+      original(at, colors, count);
+    });
+    s.frames(100);
+    const colors = BOSS_LOOK.kingSunflower.fx.shards!.map((c) => parseInt(c.slice(1), 16));
+    expect(debris.mock.calls[0]?.[1]).toEqual(colors);
+    expect(Math.max(...lanes) - Math.min(...lanes)).toBeCloseTo(2, 5);
+  });
+
+  it('draws its petal and sunbeam frames without allocating', () => {
+    const s = bossStage('kingSunflower');
+    s.until((e) => e.type === 'bossPhase');
+    s.until((e) => e.type === 'bossStrike' && e.windup);
+    s.play(0.3);
+    expect(allocationsIn(() => {
+      for (let i = 0; i < 20; i++) s.view.bossFx.update(DT);
+    })).toEqual({});
+  });
+});
+
 // ---- First use: everything is warmed as the fight comes on ------------------------------------------
 
 describe('nothing is drawn for the first time after the entrance', () => {
@@ -521,10 +799,33 @@ describe('nothing is drawn for the first time after the entrance', () => {
     for (const m of warm) expect(m.scale.x).toBe(0);
   });
 
+  it('King Sunflower\'s warm-up draws the petal plates, the sunbeam\'s tiles, the landing marks and the seed (with the shots) at no size', () => {
+    const s = bossStage('kingSunflower');
+    // The view has just been made: the warm shots are still in the scene, the seed among them.
+    const shots: Mesh[] = [];
+    s.scene.traverse((o) => { if (o.name === 'projectile-warm') shots.push(o as Mesh); });
+    expect(shots.some((m) => m.geometry === (makeSeed() as Mesh).geometry)).toBe(true);
+    for (const m of shots) expect(m.scale.x).toBe(0);
+    s.play(1 / 30);
+    const warm = warmMeshes(s.scene);
+    const fx = s.view.bossFx as unknown as { strikeFillMaterial: unknown; strikeFrameMaterial: unknown; fillGeometry: unknown; frameGeometry: unknown; markGeometry: unknown; markMaterial: unknown };
+    const has = (geometry: unknown, material: unknown): boolean => warm.some((m) => m.geometry === geometry && m.material === material);
+    expect(has(fx.fillGeometry, fx.strikeFillMaterial)).toBe(true);
+    expect(has(fx.frameGeometry, fx.strikeFrameMaterial)).toBe(true);
+    expect(has(fx.markGeometry, fx.markMaterial)).toBe(true);
+    const root = s.view.unit(s.boss().id)!.model.root;
+    for (const name of ['petalsL', 'petalsR']) {
+      const found = pieces(root, name);
+      expect(found.length, name).toBeGreaterThan(0);
+      for (const piece of found) expect(has(piece.geometry, piece.material), name).toBe(true);
+    }
+    for (const m of warm) expect(m.scale.x).toBe(0);
+  });
+
   it('the first floating number is warmed as the fight\'s view comes on (Effects.warmText, which effects.test.ts holds to its two hidden frames)', () => {
     const warm = vi.spyOn(Effects.prototype, 'warmText');
     try {
-      for (const key of ['zombieKing'] as const) {
+      for (const key of ['zombieKing', 'kingSunflower'] as const) {
         warm.mockClear();
         bossStage(key);
         expect(warm, key).toHaveBeenCalledTimes(1);
@@ -532,6 +833,18 @@ describe('nothing is drawn for the first time after the entrance', () => {
     } finally {
       warm.mockRestore();
     }
+  });
+
+  it('BattleView.warmShots also draws the seed, at no size, then it goes', () => {
+    const s = bossStage('kingSunflower');
+    const warm: Mesh[] = [];
+    s.scene.traverse((o) => { if (o.name === 'projectile-warm') warm.push(o as Mesh); });
+    const geometries = new Set(warm.map((m) => m.geometry));
+    for (const make of [makeFrozenMelon, makeNeedle, makeSporeBomb, makeSeed]) expect(geometries.has((make() as Mesh).geometry), make.name).toBe(true);
+    s.play(0.2);
+    let left = 0;
+    s.scene.traverse((o) => { if (o.name === 'projectile-warm') left++; });
+    expect(left).toBe(0);
   });
 
   /**
@@ -556,7 +869,7 @@ describe('nothing is drawn for the first time after the entrance', () => {
     return out;
   }
 
-  it.each(['zombieKing'] as const)('%s: from the end of its entrance to its fall, every geometry and material its fight draws was already drawn', (key) => {
+  it.each(['zombieKing', 'kingSunflower'] as const)('%s: from the end of its entrance to its fall, every geometry and material its fight draws was already drawn', (key) => {
     const s = bossStage(key);
     s.play(1 / 30);
     const bossId = s.boss().id;
@@ -585,7 +898,7 @@ describe('nothing is drawn for the first time after the entrance', () => {
 
 describe('the warm-up\'s meshes are not left behind', () => {
   it('a second `enter` adds no duplicate boss-warm meshes, for either', () => {
-    for (const key of ['zombieKing'] as const) {
+    for (const key of ['zombieKing', 'kingSunflower'] as const) {
       const s = bossStage(key);
       s.play(1 / 30);
       const count = (): number => {
@@ -607,7 +920,7 @@ describe('the warm-up\'s meshes are not left behind', () => {
   });
 
   it('dispose takes the boss-warm meshes out of the scene, one by one, with the rest of what the boss fx added', () => {
-    for (const key of ['zombieKing'] as const) {
+    for (const key of ['zombieKing', 'kingSunflower'] as const) {
       const s = bossStage(key);
       s.play(1 / 30);
       const warm: Mesh[] = [];
@@ -637,5 +950,25 @@ describe('the warm-up\'s meshes are not left behind', () => {
     expect([...g.scene.children]).toEqual(g.before);
   });
 
+  it('dispose takes everything it added out of the scene, mid petals and mid sunbeam', () => {
+    const f = bossStage('kingSunflower');
+    f.until((e) => e.type === 'bossPhase');
+    f.play(0.3);
+    expect(f.view.bossFx.barkShut).toBe(true);
+    f.until((e) => e.type === 'bossStrike' && e.windup);
+    f.play(0.3);
+    f.view.dispose();
+    expect([...f.scene.children]).toEqual(f.before);
+  });
 });
 
+describe('the seed', () => {
+  it('is a small mesh of its own, SEED_SIZE long', () => {
+    const mesh = makeSeed() as Mesh;
+    expect(mesh.name).toBe('projectile-seed');
+    mesh.geometry.computeBoundingBox();
+    const box = mesh.geometry.boundingBox!;
+    expect(box.max.x - box.min.x).toBeCloseTo(SEED_SIZE, 2);
+    expect(mesh.geometry).not.toBe((makeSporeBomb() as Mesh).geometry);
+  });
+});

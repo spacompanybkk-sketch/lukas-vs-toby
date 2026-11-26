@@ -33,9 +33,10 @@ export interface BossShows {
    * the Cactus King's are green spines, see `plateChips`), ice plates (`iceL`/`iceR`), or a
    * swirling ring of sand pixels round it (`sand`), the same dome tinted snow white and ice blue
    * (`snow`: the Yeti's fort), or two shells of cap clapping shut (the model's `capL`/`capR`: the
-   * Glowcap's, handled like `bark` and `ice`).
+   * Glowcap's, handled like `bark` and `ice`), or two big sets of petals folding shut over its
+   * face (the model's `petalsL`/`petalsR`: King Sunflower's, handled like `cap`).
    */
-  shield: 'dome' | 'moon' | 'bark' | 'ice' | 'sand' | 'snow' | 'cap';
+  shield: 'dome' | 'moon' | 'bark' | 'ice' | 'sand' | 'snow' | 'cap' | 'petals';
   /**
    * A `dome` shield's own glass, where the shipped pale blue would not do: the glass and its edges (hex) and the
    * glass's opacity (the Zombie King's crystal dome, purple like the crypt's crystals). Left out: the Titan's blue glass.
@@ -87,9 +88,10 @@ export interface BossShows {
   summonLook?: 'pups' | 'mummies';
   /**
    * What its barrage throws: acorns (left out), frozen melons that tumble and trail ice, cactus needles that fly
-   * point first, or glowing spore bombs that tumble and trail purple puffs.
+   * point first, glowing spore bombs that tumble and trail purple puffs, or sunflower seeds that tumble and
+   * trail gold dust.
    */
-  barrage?: 'acorn' | 'frozenMelon' | 'needle' | 'sporeBomb';
+  barrage?: 'acorn' | 'frozenMelon' | 'needle' | 'sporeBomb' | 'seed';
   /**
    * Seconds its slam clip (`ability`) takes to raise the arm; the clip is sped up or slowed so the
    * rise fills each slam's own wind-up. Left out: the clip is timed to the wind-up as it is.
@@ -391,8 +393,8 @@ const OLDER_LOOKS: Record<Exclude<BossKey, 'zombieKing' | 'kingSunflower'>, Boss
   },
 };
 
-/** The worlds-5 plan Task 2 rows: the Dark Citadel's finale boss (King Sunflower's row follows in its own commit). */
-const WORLD5_LOOKS: Record<'zombieKing', BossLook> = {
+/** The worlds-5 plan Task 2 rows: the Dark Citadel's and the Backyard's finale bosses. */
+const WORLD5_LOOKS: Record<'zombieKing' | 'kingSunflower', BossLook> = {
   zombieKing: {
     // The model is a unit's voxels, a little bigger than the Yeti.
     scale: 3.2,
@@ -435,11 +437,49 @@ const WORLD5_LOOKS: Record<'zombieKing', BossLook> = {
       strikeWarnings: { burn: { fill: '#3B1170', frame: '#FFF1C9', opacity: 0.9, dither: true, blow: '#FF8A1F' } },
     },
   },
+  kingSunflower: {
+    // The model is at half resolution, like the Oak's (see kingSunflower.ts).
+    scale: 4,
+    // A gold crown on a brown face ringed by petals, big eyes, a wide smile with teeth.
+    face: [
+      [1, 1, 10, 1, '#FFC83D'],
+      [2, 0, 1, 1, '#FFC83D'],
+      [5, 0, 2, 1, '#FFC83D'],
+      [9, 0, 1, 1, '#FFC83D'],
+      [5, 0, 2, 1, '#FF3B3B'],
+      [2, 2, 8, 1, '#F59F0B'],
+      [0, 3, 3, 6, '#FFC928'],
+      [9, 3, 3, 6, '#FFC928'],
+      [1, 9, 10, 3, '#FFC928'],
+      [2, 3, 8, 8, '#8A5A2B'],
+      [3, 4, 6, 6, '#B07A3E'],
+      [3, 5, 2, 2, 'eye'],
+      [7, 5, 2, 2, 'eye'],
+      [3, 8, 6, 1, '#FFF4DC'],
+      [4, 9, 4, 1, '#C8643C'],
+      [2, 8, 1, 1, '#3A1E0C'],
+      [9, 8, 1, 1, '#3A1E0C'],
+    ],
+    bar: { fill: '#FFC928', hi: '#FFDC5A' },
+    call: 'sunflowerBeam',
+    defeat: 'sunflowerDefeat',
+    fx: {
+      roar: 'ability', summon: 'sparkles', shield: 'petals', defeat: 'shards', eyes: 'follow',
+      // The sunbeam: the flower swells and shudders through the strike's wind-up.
+      strike: 'cheer',
+      // Its petals: gold and orange chips, not walnut bark.
+      plateChips: ['#FFC928', '#F59F0B', '#FFDC5A', '#8A5A2B'],
+      // The flower drops its crown: petals, a gold crown, leaves and seeds.
+      shards: ['#FFC928', '#F59F0B', '#FFDC5A', '#FFC83D', '#58C13B'],
+      // The sunbeam's lane: the shared burn orange, and the blow lands in gold (Ruling 6, no new blow model).
+      strikeWarnings: { burn: { fill: '#FF6A00', frame: '#FF6A00', opacity: 0.38, blow: '#FFD23D' } },
+      barrage: 'seed',
+    },
+  },
 };
 
-/** Every boss's look. King Sunflower's row is a STUB (worlds-5 plan Task 1): the Glowcap's look and sounds until its own commit. */
+/** Every boss's look. */
 export const BOSS_LOOK: Record<BossKey, BossLook> = {
   ...OLDER_LOOKS,
   ...WORLD5_LOOKS,
-  kingSunflower: OLDER_LOOKS.glowcap,
 };

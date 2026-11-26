@@ -40,6 +40,11 @@ export function throwsSporeBombs(key: UnitKey): boolean {
   return isBossKey(key) && BOSS_LOOK[key].fx.barrage === 'sporeBomb';
 }
 
+/** Whether the barrage of the boss `key` flies as sunflower seeds (`fx.barrage`), not acorns. */
+export function throwsSeeds(key: UnitKey): boolean {
+  return isBossKey(key) && BOSS_LOOK[key].fx.barrage === 'seed';
+}
+
 /** Whether the barrage of the boss `key` flies as cactus needles (`fx.barrage`), not acorns. */
 export function throwsNeedles(key: UnitKey): boolean {
   return isBossKey(key) && BOSS_LOOK[key].fx.barrage === 'needle';
@@ -116,7 +121,7 @@ const BOULDER_POOL = 4;
 /** How many frames the fight's pieces are drawn at no size as it comes on (so each is uploaded before it is needed). */
 const WARM_FRAMES = 3;
 /** The shield plates each plate show slides in: bark (`barkL`, `barkR`) or ice (`iceL`, `iceR`). */
-const PLATES = { bark: ['barkL', 'barkR'], ice: ['iceL', 'iceR'], cap: ['capL', 'capR'] } as const;
+const PLATES = { bark: ['barkL', 'barkR'], ice: ['iceL', 'iceR'], cap: ['capL', 'capR'], petals: ['petalsL', 'petalsR'] } as const;
 /**
  * The lava pour (`strikeBlow: 'pour'`): a stream of lava hangs over each warned tile and comes down with the blow, which
  * leaves a splash on the tile for `POUR_SPLASH_SECONDS`. The splash is a spiky crown of drops standing a third of a tile high
@@ -463,6 +468,7 @@ export class BossFx {
     // (A part named in several phases' lists is drawn once.)
     const names: string[] = [...new Set([...(shows.strikeParts ?? []), ...(shows.phaseParts ?? []), ...(shows.phasePartsBy ?? []).flat()])];
     if (shows.shield === 'cap') names.push(...PLATES.cap);
+    if (shows.shield === 'petals') names.push(...PLATES.petals);
     for (const name of names) {
       view.model.root.getObjectByName(name)?.traverse((o) => {
         const m = o as Mesh;
@@ -778,8 +784,8 @@ export class BossFx {
     this.hideTiles();
     this.hideStrike();
     this.setDome(view, false);
-    // Beaten under the Glowcap's cap: the shells open as it falls, not stay shut over the wreck (the other bosses' plates stay as they were).
-    if (this.barkOn && lookOf(view.key).fx.shield === 'cap') this.setBark(view, false);
+    // Beaten under the Glowcap's cap or King Sunflower's petals: the shells open as it falls, not stay shut over the wreck (the other bosses' plates stay as they were).
+    if (this.barkOn && (lookOf(view.key).fx.shield === 'cap' || lookOf(view.key).fx.shield === 'petals')) this.setBark(view, false);
     this.barkOn = false;
     // Beaten: its crown goes dark and its cape's fire goes out as it falls; a splash of lava that had just landed goes too.
     if (this.phaseByParts.length > 0) this.showPhaseParts(-1);
@@ -1045,7 +1051,8 @@ export class BossFx {
     this.domeSpark = tint !== undefined ? hex(tint.glass) : moon ? MOON_SPARK : snow ? hex(SNOW_COLOR) : DOME_SPARK;
     const ice = shows.shield === 'ice';
     const cap = shows.shield === 'cap';
-    [this.plateL, this.plateR] = ice ? PLATES.ice : cap ? PLATES.cap : PLATES.bark;
+    const petals = shows.shield === 'petals';
+    [this.plateL, this.plateR] = ice ? PLATES.ice : cap ? PLATES.cap : petals ? PLATES.petals : PLATES.bark;
     this.plateChips = ice ? ICE : shows.plateChips !== undefined ? shows.plateChips.map(hex) : BARK;
     if (shows.shield === 'sand') {
       this.domeSpark = SAND[0] as number;
@@ -1088,7 +1095,7 @@ export class BossFx {
 
   /** The ring thrown out as its shield goes up, in the shield's colour. */
   private shieldRing(shield: BossLook['fx']['shield']): number {
-    if (shield === 'bark' || shield === 'cap') return this.plateChips[1] ?? (BARK[1] as number);
+    if (shield === 'bark' || shield === 'cap' || shield === 'petals') return this.plateChips[1] ?? (BARK[1] as number);
     if (shield === 'ice') return ICE[1] as number;
     if (shield === 'snow') return hex(SNOW_EDGE);
     if (shield === 'sand') return SAND[1] as number;

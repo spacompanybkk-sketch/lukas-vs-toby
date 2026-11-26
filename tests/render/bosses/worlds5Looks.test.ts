@@ -1,7 +1,10 @@
-import type { BufferGeometry } from 'three';
+import { Color, LinearSRGBColorSpace } from 'three';
+import type { BufferGeometry, Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BOSS_LOOK } from '../../../src/data/bossLooks';
 import { POUR_COLORS, STRIKE_TINT } from '../../../src/render/battle/BossFx';
+import { SEED_SIZE, makeFrozenMelon, makeNeedle, makeProjectile, makeSeed, makeSporeBomb } from '../../../src/render/models/props';
+import { PALETTE } from '../../../src/render/palette';
 import { LAVA_COLORS } from '../../../src/render/world/TwistTiles';
 import { bossStage } from './stage';
 
@@ -87,3 +90,75 @@ describe('the King\'s lava pour is not a lava tile', () => {
   });
 });
 
+describe('King Sunflower\'s sunbeam is not the lawn or a Sun', () => {
+  const warning = BOSS_LOOK.kingSunflower.fx.strikeWarnings?.burn;
+
+  it('is the shared burn warning\'s colours with a gold blow (no new blow model, no dither)', () => {
+    expect(warning).toBeDefined();
+    expect(warning).toMatchObject({ fill: STRIKE_TINT.burn, frame: STRIKE_TINT.burn, blow: '#FFD23D' });
+    expect(warning?.dither).toBeUndefined();
+    expect(BOSS_LOOK.kingSunflower.fx.strikeWarnings).toEqual({ burn: warning });
+    expect(BOSS_LOOK.kingSunflower.fx.strikeBlow).toBeUndefined();
+  });
+
+  it.each([['the lawn\'s light grass', PALETTE.grassLight], ['the lawn\'s dark grass', PALETTE.grassDark], ['its leaf', PALETTE.leaf]])(
+    `its fill is at least ${APART} apart (ΔE) from %s`,
+    (_name, color) => {
+      expect(deltaE(warning!.fill, color)).toBeGreaterThanOrEqual(APART);
+    },
+  );
+
+  it(`its fill is at least ${APART} apart (ΔE) from the Sun a plant makes (the pickup), and the gold blow is the Sun\'s family, not the warning\'s`, () => {
+    expect(deltaE(warning!.fill, PALETTE.sun)).toBeGreaterThanOrEqual(APART);
+    expect(deltaE(warning!.blow as string, warning!.fill)).toBeGreaterThanOrEqual(APART);
+  });
+
+  it('is not the King\'s violet smoke', () => {
+    expect(deltaE(warning!.fill, BOSS_LOOK.zombieKing.fx.strikeWarnings!.burn!.fill)).toBeGreaterThanOrEqual(APART);
+  });
+});
+
+describe('King Sunflower\'s seed is not a pea, an acorn, a needle, a melon or a spore bomb', () => {
+  /** The most common painted colour of a mesh's vertices (its body), as '#RRGGBB' (sRGB). */
+  function bodyColor(geometry: BufferGeometry): string {
+    const colors = geometry.getAttribute('color');
+    const count = new Map<string, number>();
+    for (let i = 0; i < colors.count; i++) {
+      const hex = `#${new Color().setRGB(colors.getX(i), colors.getY(i), colors.getZ(i), LinearSRGBColorSpace).getHexString()}`;
+      count.set(hex, (count.get(hex) ?? 0) + 1);
+    }
+    return [...count.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+  }
+  const geometryOf = (o: unknown): BufferGeometry => (o as Mesh).geometry;
+  const seed = geometryOf(makeSeed());
+  const others: Record<string, BufferGeometry> = {
+    pea: geometryOf(makeProjectile('pea')),
+    acorn: geometryOf(makeProjectile('acorn')),
+    'frozen melon': geometryOf(makeFrozenMelon()),
+    needle: geometryOf(makeNeedle()),
+    'spore bomb': geometryOf(makeSporeBomb()),
+  };
+
+  it('is a long teardrop, SEED_SIZE long, longer than it is wide or tall, a mesh of its own', () => {
+    seed.computeBoundingBox();
+    const box = seed.boundingBox!;
+    const [x, y, z] = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z];
+    expect(x).toBeCloseTo(SEED_SIZE, 2);
+    expect(x).toBeGreaterThan(1.5 * y);
+    expect(x).toBeGreaterThan(1.5 * z);
+    for (const [name, geometry] of Object.entries(others)) expect(geometry, name).not.toBe(seed);
+  });
+
+  it.each(Object.keys(others))('its body colour is far from the %s\'s', (name) => {
+    expect(deltaE(bodyColor(seed), bodyColor(others[name] as BufferGeometry))).toBeGreaterThanOrEqual(APART);
+  });
+
+  it('is dark husk with cream stripes (not green, not violet, not glowing)', () => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(bodyColor(seed).slice(i, i + 2), 16)) as [number, number, number];
+    expect(Math.max(r, g, b)).toBeLessThan(0x60);
+    // A plain painted material, not the glowing one the spore bomb has.
+    const material = (makeSeed() as Mesh).material as unknown as { emissive: { getHex(): number } };
+    expect(material.emissive.getHex()).toBe(0);
+    expect(material).not.toBe((makeSporeBomb() as Mesh).material);
+  });
+});

@@ -95,10 +95,17 @@ const SCENARIOS = [
   // Each level as it would sit on a card: 88 x 112 pixels.
   portraits('gallery-portraits', 'peashooter'),
   // The three plants of the first level, side by side at the lawn angle.
+  { name: 'gallery-plants', url: '/?scene=gallery&models=peashooter,sunflower,walnutBomb&t=0.4' },
+  { name: 'gallery-sunflower', url: '/?scene=gallery&model=sunflower&t=0.4' },
+  { name: 'gallery-sunflower-front', url: '/?scene=gallery&model=sunflower&t=0.4&pitch=20&yaw=38' },
+  { name: 'gallery-sunflower-back', url: '/?scene=gallery&model=sunflower&t=0.4&pitch=24&yaw=-142' },
   {
     // Paying out: the nod and the flare at their fullest, and on the way back.
+    name: 'gallery-sunflower-pulse',
+    url: '/?scene=gallery&model=sunflower&clip=shoot&t=0',
     frames: [0.15, 0.3].map((t) => ({ suffix: t.toFixed(2), run: (page) => pose(page, 'shoot', t) })),
   },
+  portraits('gallery-portraits-sunflower', 'sunflower'),
   { name: 'gallery-walnutBomb', url: '/?scene=gallery&model=walnutBomb&t=0.4' },
   { name: 'gallery-walnutBomb-front', url: '/?scene=gallery&model=walnutBomb&t=0.4&pitch=20&yaw=38' },
   { name: 'gallery-walnutBomb-back', url: '/?scene=gallery&model=walnutBomb&t=0.4&pitch=24&yaw=-142' },
@@ -522,13 +529,17 @@ const SCENARIOS = [
       frames: times.map((t, i) => ({ suffix: `t${t}`, run: (page) => (i === 0 ? Promise.resolve() : open(page, url(t))) })),
     };
   }),
-  // The Citadel's finale boss (step 5 Task 2) as a model and its moves, then in its own world at the
+  // The Citadel's and the Backyard's finale bosses (step 5 Task 2) as models and their moves, then each in its own world at the
   // iPad's size (1024x650): entrance, each wind-up, strike, each shield, phase 2 and 3, defeat.
-  { name: 'gallery-bosses-w5', url: '/?scene=gallery&models=zombieKing&t=0.4&cloud=fake' },
+  { name: 'gallery-bosses-w5', url: '/?scene=gallery&models=zombieKing,kingSunflower&t=0.4&cloud=fake' },
   moves('zombieKing', [
     // (A part shown stays shown for the frames after it: the plain moves first.)
     ['windup', 'ability', 1.3], ['slam', 'ability', 1.62], ['pour', 'shoot', 1.0], ['roar', 'cheer', 0.3], ['topple', 'die', 0.9],
     ['crown', 'idle', 0.4, ['crownGlow']], ['cape', 'idle', 0.4, ['capeFire']],
+  ]),
+  moves('kingSunflower', [
+    ['spit', 'shoot', 0.3], ['shake', 'ability', 0.2], ['gather', 'cheer', 0.2], ['droop', 'die', 1.0],
+    ['petals', 'idle', 0.4, ['petalsL', 'petalsR']],
   ]),
   ...[
     // The King over the Citadel's lava (lane 2 columns 4-5, as p5-8), its shipped patterns with the demo's own hp (4500): it falls at 56.2 s.
@@ -543,6 +554,16 @@ const SCENARIOS = [
     ['boss-zombieKing-phase3', 'zombieKing', [45, 49]], // phase 3: a Trident Zombie, a slam every 6 s
     ['boss-zombieKing-slam', 'zombieKing', [53.3, 54.2, 54.7]], // the sceptre slam winds up 53.1-54.6 s
     ['boss-zombieKing-defeat', 'zombieKing', [56.4, 57.0, 57.8, 58.6]], // falls at 56.2 s; its crystals break
+    // King Sunflower on the Backyard's lawn, its shipped patterns with the demo's own hp (13000): it falls at 51.7 s.
+    ['boss-kingSunflower-enter', 'kingSunflower', [0.5, 1.0]],
+    ['boss-kingSunflower-barrage', 'kingSunflower', [9.05, 9.3, 9.9]], // it spits three seeds at 9 s
+    ['boss-kingSunflower-summon', 'kingSunflower', [21.05, 21.5]], // two Peashooters at 21 s
+    ['boss-kingSunflower-barrage2', 'kingSunflower', [30.2, 30.6]],
+    ['boss-kingSunflower-shield', 'kingSunflower', [34.5, 36]], // the petals close at 34.6 s (up for 8 s)
+    ['boss-kingSunflower-beam', 'kingSunflower', [37.8, 38.8, 39.6, 40.0, 40.6]], // the sunbeam winds up 38.1-40.6 s on one lane, then lands, burning
+    ['boss-kingSunflower-shield2', 'kingSunflower', [44, 46]], // the petals close again at 43.7 s
+    ['boss-kingSunflower-beam2', 'kingSunflower', [47.3, 48.5, 49.4, 49.7, 50.2]], // the two-lane sunbeam winds up 47.1-49.6 s
+    ['boss-kingSunflower-defeat', 'kingSunflower', [51.9, 52.4, 53.2, 54.0]], // falls at 51.7 s
   ].map(([name, boss, times]) => {
     const url = (t) => `/?scene=boss-demo&boss=${boss}&seed=1&t=${t}&cloud=fake`;
     return {
@@ -552,9 +573,10 @@ const SCENARIOS = [
       frames: times.map((t, i) => ({ suffix: `t${t}`, run: (page) => (i === 0 ? Promise.resolve() : open(page, url(t))) })),
     };
   }),
-  // The King close up (`&focus=lane,x,half`), at the zombies' edge.
+  // The two close up (`&focus=lane,x,half`): the King at the zombies' edge, King Sunflower at the plant base.
   ...[
     ['boss-zombieKing-close', 'zombieKing', [1.0, 17, 21.5, 22.4, 36.5, 56.8], '2,6.6,2.4'],
+    ['boss-kingSunflower-close', 'kingSunflower', [1.0, 9.2, 35.5, 39.5, 52.2], '2,1.2,2.6'],
   ].map(([name, boss, times, focus]) => {
     const url = (t) => `/?scene=boss-demo&boss=${boss}&seed=1&t=${t}&focus=${focus}&cloud=fake`;
     return {
@@ -583,6 +605,7 @@ const SCENARIOS = [
     url: '/',
     steps: async (page) => {
       await demoAt(page, 45);
+      await asPlayer(page, 'Mia', 'sunflower');
       await page.click('[data-home="play"]');
       await page.click('[data-play="quick"]');
       await settleUi(page);
@@ -602,6 +625,7 @@ const SCENARIOS = [
     url: '/',
     steps: async (page) => {
       await demoAt(page, 45);
+      await asPlayer(page, 'Mia', 'sunflower');
       await page.click('[data-home="play"]');
       await page.click('[data-play="quick"]');
       await page.click('[data-side="zombies"]');
@@ -862,6 +886,7 @@ function goOffline(page) {
 
 /** Several players, then back to the pictures with nobody logged in. */
 async function manyPlayers(page, n) {
+  const pics = ['sunflower', 'hotTopic', 'torchwood', 'necromancer', 'kernelPult', 'cowboyZombie', 'mangoPult', 'skeletonArcher', 'cherryBomber', 'desertZombie'];
   await page.evaluate(async ([count, pictures]) => {
     const names = ['Mia', 'Ben', 'Ella', 'Max', 'Sofia', 'Jakub', 'Nina', 'Adam', 'Ema', 'Leo', 'Zoe', 'Tom', 'Lili', 'Oskar'];
     const s = window.__lvt.players;
@@ -1394,6 +1419,7 @@ process.exitCode = await main().catch((error) => {
 async function boardPlayers(page, lukasWins) {
   await page.evaluate(async (mine) => {
     const s = window.__lvt.players;
+    const others = [['Mia', 'hotTopic', 9], ['Ben', 'sunflower', 7], ['Ella', 'necromancer', 7], ['Max', 'kernelPult', 4], ['Sofia', 'cowboyZombie', 2], ['Jakub', 'torchwood', 1], ['Nina', 'mangoPult', 0]];
     for (const [name, pic, wins] of others) {
       const r = await s.create(name, pic, '123');
       if (typeof r !== 'object') throw new Error(`create ${name}: ${r}`);
@@ -1498,6 +1524,7 @@ function progressShots() {
     }],
     // Marketplace: Lukas with coins and a few levels bought (one at the top, gold); a buy caught mid-hop.
     ['market', async (page) => {
+      await marketPlayer(page, 'Lukas', 'peashooter', 'p01', 1650, { peashooter: 10, sunflower: 3, walnutBomb: 1, kernelPult: 6, potatoMine: 2 });
       await page.click('[data-home="marketplace"]');
       await page.waitForSelector('[data-card="peashooter"]');
       await settleUi(page);
@@ -1704,6 +1731,7 @@ function adventureShots() {
       await page.evaluate(() => {
         const lvt = window.__lvt;
         const c = lvt.session.controller;
+        c.select('sunflower');
         c.click({ lane: 1, col: 0 }, null);
         lvt.fastForward(30 * 6);
         c.select('peashooter');
@@ -1725,6 +1753,7 @@ function adventureShots() {
           s.players.plants.energy = Math.max(s.players.plants.energy, 300);
           c.select(card); c.click({ lane, col }, null); lvt.fastForward(2);
         };
+        plant('sunflower', 1, 0); plant('sunflower', 3, 0);
         ff(6);
         for (const lane of [0, 1, 2, 3, 4]) { ff(6); plant('peashooter', lane, 2); }
         ff(4);
@@ -1788,11 +1817,13 @@ function adventureShots() {
       await page.click('[data-screen="pause"] [data-action="quit"]');
       await settleUi(page);
     }],
+    // p1-2: the Sunflower's first payout: the counter pulses big and golden, once.
     ['tutorial-sun-pays', async (page) => {
       await inLevel(page, 'plants', starsUpTo('plants', [3]), [], 'p1-2', ['p1-2.sun-card', 'p1-2.sun-tile', 'p1-2.pea-card', 'p1-2.pea-tile']);
       await page.evaluate(() => {
         const lvt = window.__lvt;
         const c = lvt.session.controller;
+        c.select('sunflower'); c.click({ lane: 1, col: 0 }, null); lvt.fastForward(1);
         c.select('peashooter'); c.click({ lane: 1, col: 1 }, null); lvt.fastForward(1);
         while (c.tutorial.sunPulse.value === 0) lvt.fastForward(1);
       });

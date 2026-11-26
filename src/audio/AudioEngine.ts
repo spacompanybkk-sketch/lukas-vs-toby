@@ -66,7 +66,7 @@ export const PRIORITY: Record<SfxName, number> = {
   howlerHowl: 3, howlerDefeat: 3, melonCrack: 3, melonDefeat: 3,
   pharaohCall: 3, pharaohDefeat: 3, cactusCreak: 3, cactusDefeat: 3,
   yetiRoar: 3, yetiDefeat: 3, glowcapPuff: 3, glowcapDefeat: 3,
-  kingRoar: 3, kingDefeat: 3,
+  kingRoar: 3, kingDefeat: 3, sunflowerBeam: 3, sunflowerDefeat: 3,
   chime: 2,
 };
 

@@ -35,6 +35,8 @@
 //   --scenes=glowcap                        the Glowcap's boss demo in the Meadow's fog with fireflies, opt-in
 //   --scenes=zombieKing,zombieKing3         the Zombie King's boss demo over the Citadel's lava (glow, embers, smoke): its first dome,
 //                                           crown and lava pour; then its second dome, burning cape and lane pour, opt-in
+//   --scenes=kingSunflower,kingSunflower2   King Sunflower's boss demo on the Backyard's lawn: its first petals and sunbeam; then
+//                                           its second petals and the two-lane sunbeam, opt-in
 //   --scenes=howler-p2-8,meadow-p2-7        the real game: p2-8's Howler fight with a full garden, and
 //                                           p2-7 (a busy Meadow survive level: full garden, its waves
 //                                           and flags walking, nobody dying), opt-in
@@ -84,9 +86,11 @@ const SCENES = [
   // lanes under the snow, the Glowcap in the fog with fireflies.
   { name: 'yeti', query: 'scene=boss-demo&boss=yeti&seed=1', setup: 'yeti', optIn: true },
   { name: 'glowcap', query: 'scene=boss-demo&boss=glowcap&seed=1', setup: 'glowcap', optIn: true },
-  // Step 5 Task 2 (opt-in): the Citadel's finale boss fight (its boss demo): the King over the lava.
+  // Step 5 Task 2 (opt-in): the finale bosses' fights (their boss demos): the King over the Citadel's lava, King Sunflower on the Backyard's lawn.
   { name: 'zombieKing', query: 'scene=boss-demo&boss=zombieKing&seed=1', setup: 'zombieKing', optIn: true },
   { name: 'zombieKing3', query: 'scene=boss-demo&boss=zombieKing&seed=1', setup: 'zombieKing3', optIn: true },
+  { name: 'kingSunflower', query: 'scene=boss-demo&boss=kingSunflower&seed=1', setup: 'kingSunflower', optIn: true },
+  { name: 'kingSunflower2', query: 'scene=boss-demo&boss=kingSunflower&seed=1', setup: 'kingSunflower2', optIn: true },
   // Step 2 Task 9 (opt-in): the real Meadow levels, the Howler's fight and a busy survive level.
   { name: 'howler-p2-8', query: '', setup: 'howlerLevel', optIn: true },
   { name: 'meadow-p2-7', query: '', setup: 'meadowBusy', optIn: true },
@@ -147,11 +151,13 @@ const GAME_SETUPS = {
     await page.waitForFunction(() => window.__lvt.session?.live === true, null, { timeout: 60_000 });
     await page.waitForSelector('[data-banner]', { state: 'detached', timeout: 30_000 });
   },
+  /** Plants on lanes 0–4, columns 0–5 (Sunflowers at the back, then the level's shooters and walls). */
   async garden(page) {
     await page.evaluate(() => {
       const lvt = window.__lvt;
       const c = lvt.session.controller;
       const s = c.match.state;
+      const kinds = ['sunflower', 'peashooter', 'peashooter', 'kernelPult', 'peashooter', 'walnutBomb'];
       for (let col = 0; col < 6; col++) {
         for (let lane = 0; lane < 5; lane++) {
           s.players.plants.energy = 1000;
@@ -452,6 +458,27 @@ const GAME_SETUPS = {
       b.advance(33);
       const s = b.match.state;
       return { units: s.units.length, projectiles: s.projectiles.length, king: s.units.some((u) => u.key === 'zombieKing'), lava: s.config.lawn.lava?.tiles.length ?? 0 };
+    });
+  },
+  /**
+   * The King Sunflower demo moved on to 31 s (from about 34 s: the petals shut at 33.9 s, the first sunbeam winding up at 37.4 s and landing at
+   * 39.9 s, its seeds, the second petals at 42.9 s).
+   */
+  async kingSunflower(page) {
+    return page.evaluate(() => {
+      const b = window.__lvt.battle;
+      b.advance(31);
+      const s = b.match.state;
+      return { units: s.units.length, projectiles: s.projectiles.length, sunflower: s.units.some((u) => u.key === 'kingSunflower') };
+    });
+  },
+  /** The King Sunflower demo moved on to 43 s (from about 46 s: the second petals, the two-lane sunbeam winding up at 46.4 s and landing at 48.9 s, the fall at 50.4 s). */
+  async kingSunflower2(page) {
+    return page.evaluate(() => {
+      const b = window.__lvt.battle;
+      b.advance(43);
+      const s = b.match.state;
+      return { units: s.units.length, projectiles: s.projectiles.length, sunflower: s.units.some((u) => u.key === 'kingSunflower') };
     });
   },
   /** The Melon demo moved on to 20 s (its second barrage in the air, ten zombies on the ice, its Peashooters firing), then left to play live. */

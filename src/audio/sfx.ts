@@ -28,8 +28,8 @@ export type SfxName = 'place' | 'spawnZombie' | 'pea' | 'brainThrow' | 'hit' | '
   | 'pharaohCall' | 'pharaohDefeat' | 'cactusCreak' | 'cactusDefeat'
   // step 4: the Tundra's and the Meadow's last bosses, two each as above
   | 'yetiRoar' | 'yetiDefeat' | 'glowcapPuff' | 'glowcapDefeat'
-  // step 5: the Citadel's finale boss, two as above
-  | 'kingRoar' | 'kingDefeat'
+  // step 5: the Citadel's and the Backyard's finale bosses, two each as above
+  | 'kingRoar' | 'kingDefeat' | 'sunflowerBeam' | 'sunflowerDefeat'
   // worlds machinery: any boss's strike (its warning, its blow)
   | 'strikeWindup' | 'strikeImpact'
   // Versus on two devices: an invite arriving
@@ -962,6 +962,33 @@ function kingDefeat(v: Voice, t: number, p: number): void {
 }
 
 /**
+ * King Sunflower's call: a warm rising shimmer, like the sun coming out (a sine sweeping up under a bright triangle
+ * arpeggio, C-E-G-C) and a soft airy swell. Sunny and a little bossy, not scary.
+ */
+function sunflowerBeam(v: Voice, t: number, p: number): void {
+  tone(v, { type: 'sine', freq: 330 * p, to: 1320 * p, glide: 0.6, at: t, attack: 0.03, peak: 0.22, hold: 0.15, decay: 0.3 });
+  [523, 659, 784, 1047].forEach((f, i) => {
+    tone(v, { type: 'triangle', freq: f * p, at: t + 0.12 + i * 0.09, attack: 0.004, peak: 0.16, decay: 0.2 });
+  });
+  noise(v, { at: t + 0.05, attack: 0.25, peak: 0.07, hold: 0.15, decay: 0.3, filter: 'bandpass', freq: 3000 * p, to: 5200 * p, glide: 0.6, q: 0.7 });
+}
+
+/**
+ * King Sunflower beaten: a long wilting "pwoooh" (a sine sliding down), its seeds pattering to the
+ * ground (a scatter of tiny ticks) and a last soft plop.
+ */
+function sunflowerDefeat(v: Voice, t: number, p: number): void {
+  tone(v, { type: 'sine', freq: 740 * p, to: 110 * p, glide: 0.8, at: t, attack: 0.02, peak: 0.2, hold: 0.3, decay: 0.3 });
+  [0.52, 0.6, 0.66, 0.75, 0.8, 0.9, 0.95, 1.04].forEach((off, i) => {
+    noise(v, { at: t + off, attack: 0.002, peak: 0.1, decay: 0.03, filter: 'bandpass', freq: (2200 + (i % 3) * 600) * p, q: 3 });
+  });
+  [1318, 1047, 880].forEach((f, i) => {
+    tone(v, { type: 'triangle', freq: f * p, at: t + 0.7 + i * 0.12, attack: 0.003, peak: 0.08, decay: 0.2 });
+  });
+  tone(v, { type: 'sine', freq: 190 * p, to: 70 * p, glide: 0.1, at: t + 1.15, attack: 0.003, peak: 0.3, decay: 0.14 });
+}
+
+/**
  * A boss's strike is coming: a warning "woo-woo" (a square wave stepping up and down twice, soft
  * and filtered) and a rising whistle, like something about to fall on the marked tiles.
  */
@@ -988,7 +1015,7 @@ export const SFX: Record<SfxName, Recipe> = {
   mineArm, mineBoom, fuse, cherryBoom, squash, grow, miss, heroReady, megaMower, boneStorm, spellReady,
   thunderbolt, vines, sunShower, healingRain, rockWall, meteor, fog, brainFeast, frenzy, graveRise,
   titanRoar, titanDefeat, oakCreak, oakDefeat, howlerHowl, howlerDefeat, melonCrack, melonDefeat, pharaohCall, pharaohDefeat, cactusCreak, cactusDefeat,
-  yetiRoar, yetiDefeat, glowcapPuff, glowcapDefeat, kingRoar, kingDefeat, strikeWindup, strikeImpact,
+  yetiRoar, yetiDefeat, glowcapPuff, glowcapDefeat, kingRoar, kingDefeat, sunflowerBeam, sunflowerDefeat, strikeWindup, strikeImpact,
   chime,
 };
 
