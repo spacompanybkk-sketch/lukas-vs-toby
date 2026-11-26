@@ -127,6 +127,26 @@ p5-4's income (×0.85) is as designed. The average player's win band is a record
 | z5-7 | battle | The last battle before the treehouse | Easy ×1.8; all ten plant cards (probe: Easy ×1.5 at i 40 gives average 3★ 57, band 31–51) | 10 | plants 5000, zombies 4000 |
 | z5-8 | boss | King Sunflower (§2) at the treehouse | prepared P at [0,3] [4,3], T at [0,2] [4,2] | 10 | zombies 12000 |
 
+**Shipped values (worlds-5 Task 7, 2026-11-26).** Toby's world is tuned for a five-year-old (plan Ruling 1, Michal 2026-11-25): the `child` stand-in (pace 6) wins at least 60% of z5-1..3 and 40% of z5-4..8 on blocks 1 / 1001 / 2001 (z5-1 100, z5-2 66-72, z5-3 65.5-70, z5-4 66-69, z5-5 57-69.5, z5-6 74.5-76.5, z5-7 42.5-56, z5-8 96-98), the beginner on Easy wins 81-100% and the expert 98.5-100%. The kinds, cards, gardens, opponents' cards and clocks are as designed except where listed (spec value → shipped, reason). z5-1's garden tiles are not in the table: Peashooters at [1,1] [3,1], a Torchwood at [2,2], an Avocado Bunker at [2,4], regrowing every 40 s on six more tiles.
+
+| level | field | spec | shipped | reason |
+|---|---|---|---|---|
+| z5-2 | zombie base | 4000 | 6000 | the child won 58.5-67% at 4000; stray shots ended his matches |
+| z5-3 | clock | 240 s | 300 s | the child's win share falls with every second of base he must break (a bigger base needs the longer clock); 300 s is the breakthrough ceiling |
+| z5-3 | plants base | 4500 | 9000 | lengthens the expert's median from 0.93 to 1.30 min; more would cost the child (11500: 37-40%). The expert's 1.5 min median stays a recorded miss |
+| z5-4 | zombie base | 4000 | 6000 | the child won 28-36.5% at 4000 |
+| z5-4 | computer income | ×1.6 | ×1.0 | the child won 46-60% at ×1.3 and 58-66.5% at ×1.15, but the average player's win then sat 0.5-1.5 under z5-6's (100%) on the 1001 / 2001 blocks, failing the ramp check (no level harder than the one two later); ×1.0 gives child 66-69%, average 99.5-100 |
+| z5-5 | clock | 270 s | 330 s | the child's conveyor run is clock-bound (median 5.0 min at 300 s: 38.5-48.5%); 330 s gives 57-69.5% |
+| z5-5 | plants base | 7500 | 11500 | the expert's median was 1.29-1.31 min at 7500; 1.53-1.55 at 11500 |
+| z5-5 | zombie base | 9300 | 16000 | the child's stray losses; the garden's shots no longer end his run |
+| z5-5 | garden growth | every 12 s, 20 tiles (as z4-5 before Task 10) | every 28 s, 9 tiles | slower regrowth as z4-5 (24 s) for the child; 28 s keeps the expert at 1.5 min with the bigger base |
+| z5-6 | clock | 240 s | 300 s | the child won 95% at 240 s but the expert broke the garden in 1.0 min |
+| z5-6 | plants base | 4500 | 9500 | the child 74.5-76.5%, the beginner 81.5-83% (at 13000: child 42-44.5%, beginner 49-54.5%); the expert's median 1.22 min stays a recorded miss, the average player's 1.49-1.51 |
+| z5-7 | zombie base | 4000 | 6000 | the child won 22.5-30.5% at 4000 |
+| z5-7 | computer income | ×1.8 | ×1.4 | the child 42.5-56% (×1.3: 46-60 on the same base, ×1.5: 39.5-48) |
+
+King Sunflower is unchanged (13000 hp, z5-8's zombie base 12000 as designed): the fight runs 2.5-2.8 min for the average player and the expert, an idle player loses, the expert wins 100% and the child 96-98%. The star bands on z5-1..8, the expert's lead on z5-1, 2, 4, 5, 6 (z5-2 and z5-4 on some blocks) and the expert's median length on z5-3 and z5-6 (1.30 and 1.22 min against 1.5) are recorded misses (`Z5_EASED` in `tests/ai/long/levelBands.ts`).
+
 ## 2. The six bosses
 
 All use the existing toolkit (`slam`, `summon`, `barrage`, `shield`, `strike` with `phases`); hp ranges are where tuning may go. Each model ≤6,000 triangles.

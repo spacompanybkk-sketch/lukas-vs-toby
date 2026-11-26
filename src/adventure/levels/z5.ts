@@ -28,7 +28,7 @@ const BELT_GARDEN: [number, number][] = [[1, 2], [3, 2], [2, 3]];
 
 /** z5-5's garden grows as z4-5's does: a Peashooter on the next free tile, never one the garden already holds. */
 const growingGarden = (): Spawn[] =>
-  growing('peashooter', BELT_GARDEN, [1, 3, 0, 4, 2], [1, 0, 4, 5, 2, 3, 6, 7], { every: 12, count: 20 });
+  growing('peashooter', BELT_GARDEN, [1, 3, 0, 4, 2], [1, 0, 4, 5, 2, 3, 6, 7], { every: 28, count: 9 });
 
 export const Z5: LevelDef[] = [
   {
@@ -46,14 +46,14 @@ export const Z5: LevelDef[] = [
   {
     // The one idea: a Pumpkin Squash leaps on the first zombie, so send a cheap Walker ahead.
     ...base('z5-2', 2), side: 'zombies', kind: 'battle', cards: TEN,
-    baseHp: { plants: 5000, zombies: 4000 },
+    baseHp: { plants: 5000, zombies: 6000 },
     opponent: { skill: 'easy', cards: SIX_PLANTS, incomeScale: 1.5 },
   },
   {
     // The one idea: mines and Squashes - Walkers first, then the big ones. A Potato Mine at column 6 in
     // every lane, Pumpkin Squashes at [1,4] [3,4], Peashooters behind.
     ...base('z5-3', 3), side: 'zombies', kind: 'breakthrough', cards: TEN,
-    seconds: 240, baseHp: { plants: 4500, zombies: 14000 },
+    seconds: 300, baseHp: { plants: 9000, zombies: 14000 },
     prepared: [
       ...garden('potatoMine', [[0, 6], [1, 6], [2, 6], [3, 6], [4, 6]]),
       ...garden('pumpkinSquash', [[1, 4], [3, 4]]),
@@ -63,14 +63,14 @@ export const Z5: LevelDef[] = [
   {
     // The one idea: Torchwood fire lanes - lasso the Torchwood.
     ...base('z5-4', 4), side: 'zombies', kind: 'battle', cards: TEN,
-    baseHp: { plants: 5000, zombies: 4000 },
-    opponent: { skill: 'easy', cards: ALL_PLANTS, incomeScale: 1.6 },
+    baseHp: { plants: 5000, zombies: 6000 },
+    opponent: { skill: 'easy', cards: ALL_PLANTS, incomeScale: 1.0 },
   },
   {
     // The one idea: the belt with all ten, against a garden that grows.
     ...base('z5-5', 5), side: 'zombies', kind: 'conveyor', cards: TEN,
     belt: { everySeconds: 5, cards: TEN },
-    seconds: 270, baseHp: { plants: 7500, zombies: 9300 },
+    seconds: 330, baseHp: { plants: 11500, zombies: 16000 },
     prepared: garden('peashooter', BELT_GARDEN),
     waves: growingGarden(),
   },
@@ -78,7 +78,7 @@ export const Z5: LevelDef[] = [
     // The one idea: the treehouse wall. An Avocado Bunker at column 5 in every lane, a Torchwood and a
     // Peashooter behind it in lanes 1-3; the Trident pierces, the Brain Rot melts.
     ...base('z5-6', 6), side: 'zombies', kind: 'breakthrough', cards: TEN,
-    seconds: 240, baseHp: { plants: 4500, zombies: 14000 },
+    seconds: 300, baseHp: { plants: 9500, zombies: 14000 },
     prepared: [
       ...garden('avocadoBunker', [[0, 5], [1, 5], [2, 5], [3, 5], [4, 5]]),
       ...garden('torchwood', [[1, 3], [2, 3], [3, 3]]),
@@ -88,8 +88,8 @@ export const Z5: LevelDef[] = [
   {
     // The one idea: the last battle before the treehouse.
     ...base('z5-7', 7), side: 'zombies', kind: 'battle', cards: TEN,
-    baseHp: { plants: 5000, zombies: 4000 },
-    opponent: { skill: 'easy', cards: ALL_PLANTS, incomeScale: 1.8 },
+    baseHp: { plants: 5000, zombies: 6000 },
+    opponent: { skill: 'easy', cards: ALL_PLANTS, incomeScale: 1.4 },
   },
   {
     // Boss: King Sunflower at the treehouse, on the middle lane. Prepared Peashooters at [0,3] [4,3] and

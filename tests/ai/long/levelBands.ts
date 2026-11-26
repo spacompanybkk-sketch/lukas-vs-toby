@@ -46,6 +46,7 @@ const TOBY_FLOOR = 'the zombie levels are the younger player\'s: the beginner fl
 const TUNDRA_BELT = 'the sensible players break the 7000 base before the growing garden bites; a 9000 base holds the average player 1.52-1.58 min (on the line) and takes the beginner to 3.4 min and 87.5-89%';
 
 const Z4_EASED = (numbers: string): string => `${numbers}; eased for a five-year-old, Michal 2026-11-25 (worlds-4 Task 10)`;
+const Z5_EASED = (numbers: string): string => `${numbers}; eased for a five-year-old, Michal 2026-11-25 (worlds-5 Task 7)`;
 const TUNDRA_P4_BELT = 'a belt is played alike by the average player and the expert (tuned base 6250: the expert 94.5 / 96 / 97); every density that takes the average player down takes the expert with him (a denser early rush with a 8000 base: expert 69 / 67.5 / 68, average 54 / 59.5 / 54)';
 const TUNDRA_P4_BATTLE = 'a battle\'s 3 stars need the plants\' base at 80% when the zombie base falls, which the average player does in 0-6% of his wins whatever the bases (plants 6000-12000, zombies 1200-3000, Medium income ×0.7-1.0: 0-6%)';
 const TUNDRA_P4_SURVIVE = 'the expert and the average player hold the same waves (expert 100 on every block): any wave dense enough to beat the average player beats the expert too (hot topics and flags: no gap; with a ramp of Brain Eaters at a 5000 base: expert 77.5, average 70)';
@@ -146,6 +147,31 @@ export const KNOWN_MISSES: Readonly<Record<string, string>> = {
   'z4-5 the expert three-stars at least 10 points more often than the average player': Z4_EASED('expert 100 v average 100 on every block: lead 0 (need +10 within 1)'),
   'z4-7 average 3 stars': Z4_EASED('average 98.5 / 96.5 / 98.5 (band 40.2-60.2; wins 100, expert 99.5 / 99 / 99.5): computer income x2.0 (was x3.3) and a 2000 zombie base; child 51 / 53.5 / 49.5% wins'),
   'z4-7 the expert three-stars at least 10 points more often than the average player': Z4_EASED('expert 99.5 / 99 / 99.5 v average 98.5 / 96.5 / 98.5: lead +1 / +2.5 / +1 (need +10 within 1)'),
+  // The Backyard finale, the zombies' world 5 (worlds-5 plan Task 7; eased for a five-year-old, Michal 2026-11-25; numbers:
+  // blocks 1 / 1001 / 2001, 200 seeds each, in that order). The child stand-in (pace 6) wins z5-1 at 100%, z5-2 at 66-72,
+  // z5-3 at 65.5-70, z5-4 at 66-69, z5-5 at 57-69.5, z5-6 at 74.5-76.5, z5-7 at 42.5-56 and z5-8 at 96-98% (targets 60 on
+  // z5-1..3, 40 on z5-4..8); the beginner on Easy wins 81.5-100 and the expert 98.5-100. The average player and the expert
+  // three-star almost always, so the star bands, the expert's lead and (z5-3, z5-6) the expert's median length are
+  // recorded, not loosened: the child needs the clock (a breakthrough's bigger base costs him 9 points a thousand) and the
+  // expert's median grows only 0.05 min a thousand.
+  'z5-1 average 3 stars': Z5_EASED('average 99.5 / 100 / 100 (band 37.9-57.9; wins 100, expert 100): no computer, a regrowing P, T, Av garden; child 100 / 100 / 100% wins'),
+  'z5-1 the expert three-stars at least 10 points more often than the average player': Z5_EASED('expert 100 / 100 / 100 v average 99.5 / 100 / 100: lead +0.5 / 0 / 0 (need +10 within 1)'),
+  'z5-2 average 3 stars': Z5_EASED('average 89 / 92 / 87 (band 36.8-56.8; wins 99 / 99 / 99.5, expert 99.5 / 100 / 99.5): zombie base 6000 (was 4000); child 71 / 66 / 72% wins'),
+  'z5-2 the expert three-stars at least 10 points more often than the average player @1': Z5_EASED('expert 96.5 v average 89: lead +7.5 (need +10 within 1)'),
+  'z5-2 the expert three-stars at least 10 points more often than the average player @1001': Z5_EASED('expert 98 v average 92: lead +6 (need +10 within 1)'),
+  'z5-3 average 3 stars': Z5_EASED('average 88 / 85.5 / 87 (band 35.6-55.6; wins 100, expert 100): plants base 9000 (was 4500) and a 300 s clock (was 240); child 65.5 / 68 / 70% wins'),
+  'z5-3 median length, expert': Z5_EASED('about 1.30 min on every block (band 1.5-4): the expert\'s median grows 0.05 min per 1000 of plants base, the child loses 9 points per 1000 (a 11500 base: expert 1.45 min, child 37-40%, beginner 70%)'),
+  'z5-4 average 3 stars': Z5_EASED('average 84.5 / 89 / 89 (band 34.5-54.5; wins 100 / 99.5 / 100, expert 100): computer income x1.0 (was x1.6) and zombie base 6000 (was 4000); child 69 / 66 / 67.5% wins'),
+  'z5-4 the expert three-stars at least 10 points more often than the average player @1001': Z5_EASED('expert 96.5 v average 89: lead +7.5 (need +10 within 1)'),
+  'z5-5 average 3 stars': Z5_EASED('average 99.5 / 99.5 / 99 (band 33.4-53.4; wins 100, expert 100): plants base 11500 (was 7500), zombie base 16000 (was 9300), a 330 s clock (was 270) and a Peashooter every 28 s (9 of them); child 57 / 69.5 / 60% wins'),
+  'z5-5 the expert three-stars at least 10 points more often than the average player': Z5_EASED('expert 99.5 / 99.5 / 100 v average 99.5 / 99.5 / 99: lead 0 / 0 / +1 (need +10 within 1)'),
+  'z5-6 average 3 stars': Z5_EASED('average 100 / 100 / 100 (band 32.3-52.3; wins 100, expert 100): plants base 9500 (was 4500) and a 300 s clock (was 240); child 74.5 / 76.5 / 74.5% wins'),
+  'z5-6 median length, expert': Z5_EASED('about 1.22 / 1.23 / 1.23 min (band 1.5-4): the child needs the plants base no bigger than 9500 (at 13000: child 42-44.5%, beginner 49-54.5%, expert 1.37 min)'),
+  'z5-6 median length, average @1': Z5_EASED('1.49 min (band 1.5-4; 1.51 on the 1001 block): at 10000 the beginner\'s median passes 4 min (4.12 on the 1001 block)'),
+  'z5-6 median length, average @2001': Z5_EASED('1.49 min (band 1.5-4; 1.51 on the 1001 block): at 10000 the beginner\'s median passes 4 min (4.12 on the 1001 block)'),
+  'z5-6 the expert three-stars at least 10 points more often than the average player': Z5_EASED('expert 100 v average 100 on every block: lead 0 (need +10 within 1)'),
+  'z5-7 average 3 stars': Z5_EASED('average 73.5 / 76.5 / 78.5 (band 31.1-51.1; wins 99 / 99 / 99, expert 98.5 / 99.5 / 100): computer income x1.4 (was x1.8) and zombie base 6000 (was 4000); child 53 / 42.5 / 56% wins'),
+  'z5-8 boss: average 3 stars': Z5_EASED('average 77 / 77 / 79.5 (band 20-40; wins 99.5 / 99.5 / 100, expert 100): King Sunflower 13000 hp and a 12000 zombie base as designed; child 96 / 96 / 98% wins'),
   // Free Play: a graduate holds ten cards a side since worlds 4 (Pumpkin Squash reaches the hand; worlds-4 plan Task 8,
   // blocks 1 / 1001 / 2001, 200 seeds each). Survive is bimodal as in steps 2 and 3: the average player's median is
   // wave 18 / 13.5 / 16 (band 10-20: holds), but 47 / 43 / 44% of his runs pass 20 minutes (was 29 / 24.5 / 24.5 at 9 cards
