@@ -51,9 +51,16 @@ describe('a save from before world 5', () => {
     expect(nextLevel(saveWith(WITH_W5), side, WITH_W5)).toBeNull();
   });
 
-  it('the shipped levels name a world 5 only when it exists', () => {
-    expect(levelsFor('plants', 5).every((l) => l.world === 5)).toBe(true);
-    expect(levelsFor('zombies', 5).every((l) => l.world === 5)).toBe(true);
+  it('the shipped levels name a world 5 only when it exists: the plants\' eight (p5-1..8), the zombies\' once z5 is written', () => {
+    expect(levelsFor('plants', 5).map((l) => l.id)).toEqual(Array.from({ length: 8 }, (_, i) => `p5-${i + 1}`));
+    expect(levelsFor('plants', 5).every((l) => l.world === 5 && l.side === 'plants')).toBe(true);
+    expect(levelsFor('zombies', 5).every((l) => l.world === 5 && l.side === 'zombies')).toBe(true);
+  });
+
+  it('with the real p5 on the map, the plants\' finale is p5-8 and nothing is next after it', () => {
+    const plants = LEVELS.filter((l) => l.side === 'plants');
+    expect(nextLevel(saveWith(plants, (l) => l.id !== 'p5-8'), 'plants', plants)?.id).toBe('p5-8');
+    expect(nextLevel(saveWith(plants), 'plants', plants)).toBeNull();
   });
 });
 
@@ -75,7 +82,7 @@ describe('the world-5 bosses', () => {
       const shield = row.patterns.find((p) => p.kind === 'shield');
       expect(shield).toMatchObject({ atHealth: [0.66, 0.33] });
     }
-    expect(BALANCE.bosses.zombieKing.hp).toBe(9000);
+    expect(BALANCE.bosses.zombieKing.hp).toBe(11000); // tuned with p5-8's 9000 base (Task 6)
     expect(BALANCE.bosses.kingSunflower.hp).toBe(13000);
     expect(BALANCE.bosses.kingSunflower.col).toBe(0);
     expect(BALANCE.bosses.kingSunflower.guardFactor).toBe(0.5);
