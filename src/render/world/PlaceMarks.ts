@@ -1,5 +1,6 @@
 import { Color, DataTexture, Mesh, NearestFilter, PlaneGeometry, RGBAFormat, ShaderMaterial, UnsignedByteType } from 'three';
 import { LAWN_COLS, LAWN_LANES } from '../coords';
+import { PALETTE } from '../palette';
 
 // Where the picked card may go (UX fix A): every such tile at once, as thin blocky pixel corner
 // brackets (white, inked on the outside) and nothing between them, so the lawn still reads as
@@ -10,7 +11,7 @@ import { LAWN_COLS, LAWN_LANES } from '../coords';
 // hard-edged "pixels", in the HUD's Minecraft look rather than the round hover mark's.
 //
 // A marked tile that is lava (the sim lets a plant go there, and it burns; `setWarn`) gets its
-// brackets from a second quad instead: warning orange with a burnt-black rim, opaque at any
+// brackets from a second quad instead: the refusal's red with a white rim, opaque at any
 // strength (the molten glow is far over white, so anything see-through vanishes in it), lifted
 // over the lava's crust. "You can, but it burns." The warn flag is the texel's green byte; the
 // plain quad skips those tiles, so every other tile draws exactly as before.
@@ -43,7 +44,7 @@ const fragment = (warn: boolean): string => /* glsl */ `
     bool ring = ((p.x == 1.0 || p.x == 8.0) && p.y >= 1.0 && p.y <= 8.0) || ((p.y == 1.0 || p.y == 8.0) && p.x >= 1.0 && p.x <= 8.0);
     bool edge = p.x == 0.0 || p.x == 9.0 || p.y == 0.0 || p.y == 9.0;
 ${warn ? `
-    // The lava warning: a bracket four pixels thick, ink · orange · orange · ink, opaque.
+    // The lava warning: a bracket four pixels thick, rim · red · red · rim, opaque.
     float d = min(min(p.x, 9.0 - p.x), min(p.y, 9.0 - p.y));
     if (corner && (d == 1.0 || d == 2.0)) gl_FragColor = vec4(uLine, 1.0);
     else if (corner && (d == 0.0 || d == 3.0)) gl_FragColor = vec4(uInk, 1.0);
@@ -77,8 +78,14 @@ export interface MarksLook {
 
 export const MARKS_BACKYARD: MarksLook = { line: '#FFFFFF', lineGain: 1.3, ink: '#2A1B0E', gamma: 2.8 };
 
-/** The brackets on a lava tile, in every world: warning orange with a burnt-black rim. */
-export const MARKS_LAVA = { line: '#FF7A00', ink: '#1E0A02' } as const;
+/**
+ * The brackets on a lava tile, in every world: the refusal's red (`PALETTE.denyRed`, as a refused
+ * tile's red stripes) with a white rim, so they read at a glance on the molten glow (a dark rim
+ * vanished in it).
+ */
+export const MARKS_LAVA = { line: PALETTE.denyRed, ink: '#FFFFFF' } as const;
+/** Frames both quads are drawn (with nothing marked, so nothing shows) when lava is set, to compile their shaders at fight start. */
+const WARM_FRAMES = 3;
 /** The lava brackets' height: over the basalt crust round a pool (at most 0.055 tall). */
 export const MARKS_LAVA_Y = 0.065;
 
@@ -94,6 +101,7 @@ export class PlaceMarks {
   /** The lawn's lava tiles (1 each), kept apart from the texture so a show without the warning can bring it back. */
   private readonly lava = new Uint8Array(LAWN_COLS * LAWN_LANES);
   private hotShown = true;
+  private warmFrames = 0;
 
   constructor() {
     this.texture = new DataTexture(this.data, LAWN_COLS, LAWN_LANES, RGBAFormat, UnsignedByteType);
@@ -166,6 +174,7 @@ export class PlaceMarks {
     this.lava.fill(0);
     for (const t of tiles) if (t >= 0 && t < LAWN_COLS * LAWN_LANES) this.lava[t] = 1;
     for (let i = 0; i < LAWN_COLS * LAWN_LANES; i++) this.data[i * 4 + 1] = this.hotShown ? this.lava[i]! * 255 : 0;
+    if (tiles.length > 0) this.warmFrames = WARM_FRAMES;
     this.refresh();
   }
 
@@ -179,8 +188,15 @@ export class PlaceMarks {
       else plain = true;
     }
     this.texture.needsUpdate = true;
-    this.mesh.visible = plain;
-    this.warnMesh.visible = warned;
+    this.mesh.visible = plain || this.warmFrames > 0;
+    this.warnMesh.visible = warned || this.warmFrames > 0;
+  }
+
+  /** Once a frame: the warm-up frames after lava is set draw both quads empty, then they show only what is marked. */
+  update(): void {
+    if (this.warmFrames === 0) return;
+    this.warmFrames -= 1;
+    if (this.warmFrames === 0) this.refresh();
   }
 
   /** How strongly the brackets show, 0..1 (`MARKS_QUIET`, `MARKS_LOUD`); the lava warning always shows in full. */

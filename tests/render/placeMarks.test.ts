@@ -1,6 +1,7 @@
 import { Box3, Color, Mesh, NearestFilter, PerspectiveCamera, Scene, type DataTexture, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BattleView } from '../../src/render/battle/BattleView';
+import { PALETTE } from '../../src/render/palette';
 import { Effects } from '../../src/render/fx/Effects';
 import { Particles } from '../../src/render/fx/Particles';
 import { seededRandom } from '../../src/render/world/boxes';
@@ -17,6 +18,9 @@ function marks(lawn: Lawn): Mesh {
   if (!(found instanceof Mesh)) throw new Error('no place-marks mesh');
   return found;
 }
+
+/** Runs the warm-up frames out (lava just set draws both quads empty for a few frames). */
+const settle = (lawn: Lawn): Lawn => { for (let i = 0; i < 5; i++) lawn.update(i / 60); return lawn; };
 
 const uniform = <T>(m: Mesh, name: string): T => ((m.material as ShaderMaterial).uniforms[name] as { value: T }).value;
 
@@ -80,9 +84,9 @@ describe('the place marks', () => {
     lawn.dispose();
   });
 
-  it('a marked lava tile gets the warning instead ("you can, but it burns"): opaque orange brackets over the crust; other tiles keep the look\'s', () => {
+  it('a marked lava tile gets the warning instead ("you can, but it burns"): opaque red brackets over the crust; other tiles keep the look\'s', () => {
     const lava: LawnConfig = { ...NO_TWIST, lava: { tiles: [1 * LAWN_COLS + 3, 2 * LAWN_COLS + 4], dps: 15, burnTicks: 60 } };
-    const lawn = new Lawn('citadel', lava);
+    const lawn = settle(new Lawn('citadel', lava));
     const m = marks(lawn);
     const warn = lawn.group.getObjectByName('place-marks-lava') as Mesh;
     expect(warn).toBeInstanceOf(Mesh);
@@ -112,12 +116,13 @@ describe('the place marks', () => {
     expect(warnShader).toMatch(/vec4\(uInk, 1\.0\)/);
     expect(warnShader).toMatch(/d == 1\.0 \|\| d == 2\.0\)\) gl_FragColor = vec4\(uLine, 1\.0\)/); // a thick orange band
     expect(warn.position.y).toBeGreaterThan(0.055);
-    // Warning orange inked in near-black, kept through the world's own marks look.
+    // The refusal's red with a white rim, kept through the world's own marks look.
     const line = uniform<Color>(warn, 'uLine');
     expect(line.r).toBeGreaterThan(line.g);
-    expect(line.g).toBeGreaterThan(line.b);
-    expect(line.getHexString().toUpperCase()).toBe(MARKS_LAVA.line.slice(1).toUpperCase());
-    expect(new Color(MARKS_LAVA.ink).getHSL({ h: 0, s: 0, l: 0 }).l).toBeLessThan(0.1);
+    expect(line.r).toBeGreaterThan(line.b);
+    expect(MARKS_LAVA.line).toBe(PALETTE.denyRed);
+    expect(line.getHexString().toUpperCase()).toBe(new Color(PALETTE.denyRed).getHexString().toUpperCase());
+    expect(new Color(MARKS_LAVA.ink).getHSL({ h: 0, s: 0, l: 0 }).l).toBeGreaterThan(0.9); // a light rim, readable on the glow
     // A world without lava: no warned tile left, the warning quad hidden.
     lawn.setWorld('backyard', NO_TWIST);
     for (let i = 0; i < LAWN_COLS * LAWN_LANES; i++) expect(warned(i), String(i)).toBe(false);
@@ -140,7 +145,7 @@ describe('the hot-tile mark', () => {
   const warn = (lawn: Lawn): Mesh => lawn.group.getObjectByName('place-marks-lava') as Mesh;
 
   it('shows on every lava tile that may be placed on, and clears with the marks (card put down)', () => {
-    const lawn = new Lawn('citadel', lava);
+    const lawn = settle(new Lawn('citadel', lava));
     lawn.showPlaceable(mask());
     expect(warn(lawn).visible).toBe(true);
     const data = uniform<DataTexture>(marks(lawn), 'uMask').image.data as Uint8Array;
@@ -153,7 +158,7 @@ describe('the hot-tile mark', () => {
   });
 
   it('hot false (the zombies): lava tiles are plain marks, the hot quad never shows; hot again brings it back', () => {
-    const lawn = new Lawn('citadel', lava);
+    const lawn = settle(new Lawn('citadel', lava));
     lawn.showPlaceable(mask(), false);
     expect(warn(lawn).visible).toBe(false);
     expect(marks(lawn).visible).toBe(true);
@@ -168,7 +173,7 @@ describe('the hot-tile mark', () => {
     for (const side of ['plants', 'zombies'] as const) {
       const scene = new Scene();
       const camera = new PerspectiveCamera(30, 16 / 10, 2, 200);
-      const lawn = new Lawn('citadel', lava);
+      const lawn = settle(new Lawn('citadel', lava));
       const particles = new Particles();
       const fx = new Effects(particles, seededRandom(7));
       scene.add(lawn.group, particles.object, fx.group);
@@ -180,5 +185,18 @@ describe('the hot-tile mark', () => {
       view.dispose();
       lawn.dispose();
     }
+  });
+
+  it('both quads are drawn empty for a few frames when lava is set (shaders compile at fight start), then only what is marked', () => {
+    const lawn = new Lawn('citadel', lava);
+    const warnMesh = warn(lawn);
+    expect(warnMesh.visible).toBe(true);
+    expect(marks(lawn).visible).toBe(true);
+    for (let i = 0; i < 5; i++) lawn.update(i / 60);
+    expect(warnMesh.visible).toBe(false);
+    expect(marks(lawn).visible).toBe(false);
+    lawn.showPlaceable(mask());
+    expect(warnMesh.visible).toBe(true);
+    lawn.dispose();
   });
 });

@@ -170,6 +170,7 @@ export class Lawn {
     this.time = timeSeconds;
     this.wind.value = timeSeconds;
     this.twistTiles?.update(timeSeconds);
+    this.placeMarks.update();
     this.weather?.update(timeSeconds);
     for (const islet of this.islets) {
       islet.mesh.position.y = islet.y + Math.sin(timeSeconds * 0.55 + islet.phase) * 0.07;
