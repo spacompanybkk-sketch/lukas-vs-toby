@@ -603,6 +603,8 @@ test('ten Meadow level <-> map round trips (zombies): one WebGL context, the GPU
     await expect(page.locator(`[data-level-result="${id}"]`)).toBeVisible({ timeout: 30_000 });
     await press(page.locator('[data-screen="result"] [data-action="map"]'));
     await expect.poll(() => page.evaluate(() => (window.__lvt as any).map?.isOpen)).toBe(true);
+    // With world 4 won the map comes back on world 5: step back to world 4 for the next round.
+    if (await page.locator('[data-screen="map"]').getAttribute('data-world') === '5') await press(page.locator('[data-action="world-prev"]'));
     expect(await glContexts(page), `round ${round + 1}`).toBe(1);
   }
   for (const n of counts.slice(2)) expect(n, `geometries on the map: ${counts.join(', ')}`).toBe(counts[2]);
