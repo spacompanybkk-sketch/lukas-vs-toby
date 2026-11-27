@@ -100,6 +100,11 @@ async function toMap(page: Page, world = 4): Promise<void> {
   await press(page.locator(`[data-side="${SIDE}"]`));
   await expect(page.locator('[data-screen="map"]')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window.__lvt as any).map?.isOpen)).toBe(true);
+  // With world 4 won the map opens on world 5 (the finale): step back to the island asked for.
+  if (world === 4) {
+    await expect.poll(() => page.locator('[data-screen="map"]').getAttribute('data-world')).toMatch(/^[45]$/);
+    if (await page.locator('[data-screen="map"]').getAttribute('data-world') === '5') await press(page.locator('[data-action="world-prev"]'));
+  }
   await expect(page.locator('[data-screen="map"]')).toHaveAttribute('data-world', String(world));
   await expect.poll(() => page.locator('[data-stone][data-placed]').count()).toBe(8);
 }
@@ -563,8 +568,14 @@ test('z4-8: the Glowcap - entrance card, boss bar with its face, spore bombs, Pe
   await expect(page.locator(`.lresult__stars[data-lit="${stars}"]`)).toBeVisible();
   await expect(page.locator(`[data-coins-earned="${30 * stars}"]`)).toBeVisible();
   expect((await progress(page)).coins).toBe(coins + 30 * stars);
-  await expect(page.locator('[data-action="next-level"]')).toHaveCount(0);
+  // World 4's last level now leads on to the finale world: the next-level picture button goes to z5-1.
+  await expect(page.locator('[data-action="next-level"][data-next="z5-1"]')).toBeVisible();
   await press(page.locator('[data-screen="result"] [data-action="map"]'));
+  await expect(page.locator('[data-screen="map"]')).toHaveAttribute('data-world', '5');
+  await expect.poll(() => page.evaluate(() => (window.__lvt as any).map?.isOpen)).toBe(true);
+  await press(page.locator('[data-action="world-prev"]'));
+  await expect(page.locator('[data-screen="map"]')).toHaveAttribute('data-world', '4');
+  await expect.poll(() => page.locator('[data-stone][data-placed]').count()).toBe(8);
   await expect(page.locator('[data-stone="z4-8"]')).toHaveAttribute('data-stars', String(stars));
   await expect(page.locator('[data-stone][data-state="done"]')).toHaveCount(8);
   expect(await glContexts(page)).toBe(1);

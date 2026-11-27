@@ -37,6 +37,7 @@
 //                                           crown and lava pour; then its second dome, burning cape and lane pour, opt-in
 //   --scenes=kingSunflower,kingSunflower2   King Sunflower's boss demo on the Backyard's lawn: its first petals and sunbeam; then
 //                                           its second petals and the two-lane sunbeam, opt-in
+//   --scenes=ending-plants,ending-zombies  the two campaign endings (src/scenes/ending.ts), opt-in
 //   --scenes=howler-p2-8,meadow-p2-7        the real game: p2-8's Howler fight with a full garden, and
 //                                           p2-7 (a busy Meadow survive level: full garden, its waves
 //                                           and flags walking, nobody dying), opt-in
@@ -91,6 +92,9 @@ const SCENES = [
   { name: 'zombieKing3', query: 'scene=boss-demo&boss=zombieKing&seed=1', setup: 'zombieKing3', optIn: true },
   { name: 'kingSunflower', query: 'scene=boss-demo&boss=kingSunflower&seed=1', setup: 'kingSunflower', optIn: true },
   { name: 'kingSunflower2', query: 'scene=boss-demo&boss=kingSunflower&seed=1', setup: 'kingSunflower2', optIn: true },
+  // Step 5 Task 9 (opt-in): the two campaign endings, played on the app's one stage over the map's page.
+  { name: 'ending-plants', query: '', setup: 'endingPlants', optIn: true },
+  { name: 'ending-zombies', query: '', setup: 'endingZombies', optIn: true },
   // Step 2 Task 9 (opt-in): the real Meadow levels, the Howler's fight and a busy survive level.
   { name: 'howler-p2-8', query: '', setup: 'howlerLevel', optIn: true },
   { name: 'meadow-p2-7', query: '', setup: 'meadowBusy', optIn: true },
@@ -480,6 +484,16 @@ const GAME_SETUPS = {
       const s = b.match.state;
       return { units: s.units.length, projectiles: s.projectiles.length, sunflower: s.units.some((u) => u.key === 'kingSunflower') };
     });
+  },
+  /** Lukas's ending (Toby's crypt cracks into crystal, the plants cheer, his portrait drops in its frame), played on the stage after login. */
+  async endingPlants(page) {
+    await this.login(page);
+    return page.evaluate(() => { window.__lvt.playEnding('plants', { onDone() {} }); return { ending: document.querySelector('.ending') !== null }; });
+  },
+  /** Toby's ending (King Sunflower bows and shrinks to a seed, the zombies climb the ladder, the brain flag goes up), played on the stage after login. */
+  async endingZombies(page) {
+    await this.login(page);
+    return page.evaluate(() => { window.__lvt.playEnding('zombies', { onDone() {} }); return { ending: document.querySelector('.ending') !== null }; });
   },
   /** The Melon demo moved on to 20 s (its second barrage in the air, ten zombies on the ice, its Peashooters firing), then left to play live. */
   async melon(page) {

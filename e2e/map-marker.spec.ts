@@ -4,7 +4,8 @@ import { logIn, openTitle } from './helpers';
 
 // The player's picture on the next stone's flag must never cover that stone's number (the badge
 // over the stone). Every world, both sides, with the next stone being the last one (the boss),
-// which is where the flag's cloth and the badge met on world 4. Pictures go to LVT_W4_SHOTS (ipad).
+// which is where the flag's cloth and the badge met on world 4. World 5 (the Citadel and the Backyard finale) is covered too:
+// stones 5 and 8 on both sides. Pictures go to LVT_W4_SHOTS (ipad).
 const dir = process.env.LVT_W4_SHOTS;
 
 interface Box { left: number; top: number; right: number; bottom: number }
@@ -31,7 +32,7 @@ async function toMap(page: Page, side: 'plants' | 'zombies', world: number): Pro
 const overlap = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 for (const side of ['plants', 'zombies'] as const) {
-  for (const world of [1, 2, 3, 4]) {
+  for (const world of [1, 2, 3, 4, 5]) {
     for (const won of [7, 4]) {
       test(`${side} world ${world}: the marker on the next stone (${won + 1}) does not cover its number`, async ({ page }) => {
         test.setTimeout(90_000);
