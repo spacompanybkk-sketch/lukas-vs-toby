@@ -97,7 +97,7 @@ The 20 rulings in spec §3 apply. These are the extra ones for execution:
   - findings;
   - the spec's rulings by number.
 - [ ] **Step 2:** Machine checks (lid, charger, `/tmp/lvt-browser.lock` free). Then `npx playwright install webkit`, which downloads the `mac14` special build. Record its success or failure (spec Risk 1).
-- [ ] **Step 3:** Confirm HEAD is `1c83ae4` with a clean tree (Ruling 2). Run the full shot set in batches of under 5 minutes with `node tools/shots.mjs <names…>`, by scenario name, in the order `SCENARIOS` lists. After each batch, copy `artifacts/shots/*.png` into `artifacts/mobile-baseline/run-a/` and log the batch in the ledger. Then run every batch again into `run-b/`. Also run `node tools/shots.mjs versus` once per run.
+- [ ] **Step 3:** Confirm no code has changed since `1c83ae4`: `git diff --stat 1c83ae4 -- . ':!docs'` is empty and the tree is clean (Ruling 2). The spec and plan commits touch only `docs/`. Run the full shot set in batches of under 5 minutes with `node tools/shots.mjs <names…>`, by scenario name, in the order `SCENARIOS` lists. After each batch, copy `artifacts/shots/*.png` into `artifacts/mobile-baseline/run-a/` and log the batch in the ledger. Then run every batch again into `run-b/`. Also run `node tools/shots.mjs versus` once per run.
 - [ ] **Step 4:** Byte-compare the two runs with `cmp`. List the shots identical in both as the **deterministic identity set** (`artifacts/mobile-baseline/deterministic.txt`) and the rest as **look-only**. Look at a sample of the look-only shots to confirm each varies only in animation.
 - [ ] **Step 5:** Nothing to commit. Ledger updated.
 
