@@ -601,6 +601,29 @@ save's stars (`stars['p5-8'] > 0`: no save key of its own, no database rules cha
 ending and HOME returns to the map. The code is `src/scenes/ending.ts` (`playEnding`, `firstFinaleWin`,
 `trophyOn`); e2e: `e2e/endings.spec.ts`.
 
+### World 5 proof (MacBook Air M3, Chromium; the iPad is unmeasured)
+
+`npm run perf -- --modes=novsync --scenes=zombieKing,zombieKing3,kingSunflower,kingSunflower2,ending-plants,ending-zombies`
+(load under 4 for the quoted runs; no frame over 50 ms after the entrance in any scene):
+
+| Scene | DPR 1 median / p95 | DPR 2 median / p95 | Draw calls / triangles |
+|--|--|--|--|
+| Zombie King, dome + crown + lava pour (lava glow, embers) | 5.8 / 7.2 ms | 12.5 / 14.8 ms | 270 / 170k |
+| Zombie King, second dome, cape, lane pour | 5.6 / 6.8 ms | 13.1 / 14.9 ms | 269 / 169k |
+| King Sunflower, petals + sunbeam | 5.6 / 6.9 ms | 13.0 / 15.2 ms | 447 / 237k |
+| King Sunflower, second petals, two-lane beam | 5.7 / 7.1 ms | 12.7 / 15.3 ms | 544 / 272k |
+| Lukas's ending | 5.8 / 6.9 ms | 12.3 / 13.8 ms | 245 / 120k |
+| Toby's ending | 5.5 / 11.0 ms | 12.3 / **28.4** ms | 235 / 121k |
+
+Toby's ending at DPR 2 misses the 16.6 ms p95 (median 12.3 ms, but about a twentieth of its frames take 28-30 ms; seen on
+three runs, 28.4 / 29.5 / 28.4 ms; worst frame 30-39 ms, none over 50): recorded, not tuned in Task 9.
+
+The five-year-old tap walk (`LVT_W5_WALK=1 npx playwright test e2e/backyard-zombies.spec.ts --project ipad -g walk`) is a
+signal only. z5-1 was won on the first try (3 stars, 71 zombies sent by taps, no refused tap, next / replay / map pictures on
+the result). z5-2, z5-3 and King Sunflower gave no result inside the walk's wall-clock caps (420 s, 420 s, 600 s): the walk's
+tap polling runs the game well below real time (z5-2's clock read 2:43 after about 7 minutes), and on z5-3 it sent only six
+zombies, so these runs say nothing about win rates (the child stand-in above does). No frozen screen and no refused tap.
+
 ### All the worlds
 
 **The four twists.** A level names its twist tiles (`LevelDef.twist`); how strong each one is
