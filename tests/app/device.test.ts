@@ -90,3 +90,16 @@ describe('the entry (src/main.tsx)', () => {
     expect(main).toContain("import './ui/theme.css';");
   });
 });
+
+describe('the game start (src/app/game.tsx), mobile Task 7', () => {
+  // startGame needs WebGL and the whole page, so this keeps its one Stage line honest without a
+  // browser: the Stage starts at the same device defaults as the App, and learns it is on a phone.
+  const game = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../src/app/game.tsx'), 'utf8');
+
+  it('builds the one Stage with the device defaults and the phone flag', () => {
+    expect(game.match(/new Stage\(/g)).toHaveLength(1);
+    expect(game).toContain('const phone = isPhoneDevice();');
+    expect(game).toContain('new Stage(canvas, loadSettings(undefined, deviceDefaults(phone)).quality, { phone })');
+  });
+});
+

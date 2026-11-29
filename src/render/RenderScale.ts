@@ -1,3 +1,4 @@
+/** The lowest scale, in tenths, unless the constructor is given another (phones: 5). */
 const SCALE_MIN_TENTHS = 6;
 const SCALE_MAX_TENTHS = 10;
 /** The scale goes down when the last `LOWER_WINDOW` frames average over this. */
@@ -19,7 +20,8 @@ const RETRY_FAILED_WITHIN_FRAMES = 300;
 const RETRY_PROVEN_AFTER_FRAMES = 1800;
 
 /**
- * Chooses the render scale from frame times, in steps of 0.1 between 0.6 and 1.
+ * Chooses the render scale from frame times, in steps of 0.1 between 0.6 and 1 (or between
+ * `minTenths / 10` and 1, when the constructor is given a floor).
  *
  * - Down when the last 30 frames average over 18 ms. An average, not a run of slow frames:
  *   at 45 or 50 fps on a 60 Hz display most frames are on time and only every third or
@@ -34,8 +36,13 @@ const RETRY_PROVEN_AFTER_FRAMES = 1800;
  * One frame counts for at most 50 ms, so a single hitch cannot lower the scale by itself,
  * and both windows start afresh after every change.
  */
+export interface RenderScaleOptions {
+  /** The lowest scale in tenths, a whole number from 1 to 10. Default 6 (0.6). */
+  minTenths?: number;
+}
+
 export class RenderScale {
-  /** Current scale, 0.6 to 1. */
+  /** Current scale, from the floor (0.6 unless given) to 1. */
   value = 1;
   /** Smoothed frames per second. */
   fps = 60;
@@ -52,9 +59,18 @@ export class RenderScale {
 
   /** Set while the scale is held (see `pin`). */
   private pinned = false;
+  /** The lowest scale, in tenths. */
+  private readonly minTenths: number;
+
+  constructor({ minTenths = SCALE_MIN_TENTHS }: RenderScaleOptions = {}) {
+    if (!Number.isInteger(minTenths) || minTenths < 1 || minTenths > SCALE_MAX_TENTHS) {
+      throw new RangeError(`RenderScale minTenths must be a whole number from 1 to ${SCALE_MAX_TENTHS}, not ${minTenths}`);
+    }
+    this.minTenths = minTenths;
+  }
 
   /**
-   * Holds the scale at `value` (rounded to tenths, 0.6 to 1) whatever the frame times say, for
+   * Holds the scale at `value` (rounded to tenths, the floor to 1) whatever the frame times say, for
    * measuring at a known resolution; null lets it adapt again from there.
    */
   pin(value: number | null): void {
@@ -64,7 +80,7 @@ export class RenderScale {
       return;
     }
     this.pinned = true;
-    this.tenths = Math.min(SCALE_MAX_TENTHS, Math.max(SCALE_MIN_TENTHS, Math.round(value * 10)));
+    this.tenths = Math.min(SCALE_MAX_TENTHS, Math.max(this.minTenths, Math.round(value * 10)));
     this.value = this.tenths / 10;
   }
 
@@ -98,7 +114,7 @@ export class RenderScale {
     this.sinceRaise++;
 
     if (this.recorded >= LOWER_WINDOW && this.mean(LOWER_WINDOW) > SLOW_MEAN_MS) {
-      if (this.tenths === SCALE_MIN_TENTHS) return false;
+      if (this.tenths === this.minTenths) return false;
       if (this.sinceRaise <= RETRY_FAILED_WITHIN_FRAMES) this.patience = Math.min(this.patience * 2, MAX_PATIENCE);
       else if (this.sinceRaise >= RETRY_PROVEN_AFTER_FRAMES) this.patience = 1;
       return this.move(-1);

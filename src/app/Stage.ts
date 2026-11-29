@@ -4,7 +4,7 @@ import { GameLoop } from '../game/GameLoop';
 import type { CameraRig } from '../render/CameraRig';
 import { Effects } from '../render/fx/Effects';
 import { Particles } from '../render/fx/Particles';
-import { Renderer, type Quality } from '../render/Renderer';
+import { Renderer, type Quality, type RendererOptions } from '../render/Renderer';
 import type { Feel } from '../render/battle/types';
 import { disposeModels } from '../render/voxel/build';
 import { seededRandom } from '../render/world/boxes';
@@ -147,10 +147,10 @@ export class Stage implements StageLike {
   /** The world asked for, put on at the next frame (so a hand-over and a new battle's world cost one rebuild at most). */
   private readonly wanted = new WorldWanted();
 
-  /** Throws `Error('webgl2-unavailable')` when the browser cannot draw. */
-  constructor(canvas: HTMLCanvasElement, quality: Quality) {
+  /** Throws `Error('webgl2-unavailable')` when the browser cannot draw. `options.phone` goes to the Renderer. */
+  constructor(canvas: HTMLCanvasElement, quality: Quality, options: RendererOptions = {}) {
     this.canvas = canvas;
-    this.renderer = new Renderer(canvas, quality);
+    this.renderer = new Renderer(canvas, quality, options);
     this.renderer.scene.add(this.sky.group, this.lawn.group, this.particles.object, this.fx.group);
     this.loop = new GameLoop({
       step: () => this.current?.step(),
