@@ -271,25 +271,37 @@ const listeners = new Set<(v: Viewport) => void>();
 function measure(): Viewport {
   let gutterX = 12;
   let gutterBottom = 10;
+  // Phones only (spec §5.5): the top gutter too, for the camera's free top. Elsewhere the viewport
+  // has no `gutterTop`, exactly as before.
+  let gutterTop: number | undefined;
   if (typeof document !== 'undefined' && document.body !== null) {
+    const phone = isPhoneDevice();
     const probe = document.createElement('div');
-    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:var(--gutter-x);padding-bottom:var(--gutter-bottom)';
+    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:var(--gutter-x);padding-bottom:var(--gutter-bottom)'
+      + (phone ? ';padding-top:var(--gutter-top)' : '');
     document.body.appendChild(probe);
     const cs = getComputedStyle(probe);
     const px = parseFloat(cs.paddingLeft);
     const pb = parseFloat(cs.paddingBottom);
     if (px > 0) gutterX = px;
     if (pb > 0) gutterBottom = pb;
+    if (phone) {
+      const pt = parseFloat(cs.paddingTop);
+      // Unset or unreadable: undefined, which every reader takes as the phone's 6 px.
+      if (pt > 0) gutterTop = pt;
+    }
     probe.remove();
   }
-  return { width: window.innerWidth, height: window.innerHeight, gutterX, gutterBottom };
+  const view: Viewport = { width: window.innerWidth, height: window.innerHeight, gutterX, gutterBottom };
+  if (gutterTop !== undefined) view.gutterTop = gutterTop;
+  return view;
 }
 
 function onResize(): void {
   const next = measure();
   const prev = current;
   if (prev !== null && prev.width === next.width && prev.height === next.height
-    && prev.gutterX === next.gutterX && prev.gutterBottom === next.gutterBottom) return;
+    && prev.gutterX === next.gutterX && prev.gutterBottom === next.gutterBottom && prev.gutterTop === next.gutterTop) return;
   current = next;
   for (const l of listeners) l(next);
 }

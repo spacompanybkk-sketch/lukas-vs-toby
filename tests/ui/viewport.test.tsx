@@ -176,3 +176,44 @@ describe('useTrayLayout and the window', () => {
     expect(vv.removed.mock.calls.map(([t]) => t).sort()).toEqual(['resize', 'scroll']);
   });
 });
+
+/** The top gutter as useViewport reads it ('none' when it is not read). */
+function TopProbe() {
+  const v = useViewport();
+  return <b data-top={v.gutterTop === undefined ? 'none' : String(v.gutterTop)} />;
+}
+const top = (): string | null => root.querySelector('b')?.getAttribute('data-top') ?? null;
+
+describe('useViewport and --gutter-top (spec §5.5, mobile Task 9)', () => {
+  afterEach(() => {
+    document.documentElement.style.removeProperty('--gutter-top');
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+  });
+
+  it('on a phone reads --gutter-top, for the camera\'s free top', () => {
+    document.documentElement.dataset.device = 'phone';
+    document.documentElement.style.setProperty('--gutter-top', '20px');
+    act(() => render(<TopProbe />, root));
+    expect(top()).toBe('20');
+  });
+
+  it('on a phone a change of --gutter-top alone (same size, same other gutters) re-renders', () => {
+    document.documentElement.dataset.device = 'phone';
+    document.documentElement.style.setProperty('--gutter-top', '20px');
+    act(() => render(<TopProbe />, root));
+    expect(top()).toBe('20');
+    act(() => {
+      document.documentElement.style.setProperty('--gutter-top', '30px');
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(top()).toBe('30');
+  });
+
+  it('off a phone does not read it: the viewport is exactly as before', () => {
+    document.documentElement.style.setProperty('--gutter-top', '20px');
+    act(() => render(<TopProbe />, root));
+    expect(top()).toBe('none');
+  });
+});
