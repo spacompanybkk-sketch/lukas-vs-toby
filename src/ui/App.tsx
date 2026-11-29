@@ -25,6 +25,7 @@ import type { RankUp } from '../app/board';
 import { applyBattleResult, rewardFor } from '../progress/rewards';
 import { TICKS_PER_SECOND } from '../sim/types';
 import { SettingsPanel } from './SettingsPanel';
+import { InstallGuide, installGuideAtLoad } from './InstallGuide';
 import { Unsupported } from './Unsupported';
 import { FpsReadout } from './hud/FpsReadout';
 import type { FpsStats } from './hud/FpsReadout';
@@ -195,6 +196,12 @@ export function App({ createSession: given, portraits, boys, onSettingsChange, o
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useTouchHousekeeping(onGesture);
+  // iPhone browser tab only (phones only; nothing is read without data-device): the install guide
+  // stands in for the Title until ▶, or until the page moves on from the Title by itself.
+  const [installGuide, setInstallGuide] = useState(installGuideAtLoad);
+  useEffect(() => {
+    if (installGuide && s.name !== 'title') setInstallGuide(false);
+  }, [installGuide, s.name]);
   const phase = versus?.phase.value ?? null;
   const incoming = versus?.incoming.value ?? null;
   useVersusRouting(versus, phase);
@@ -221,7 +228,9 @@ export function App({ createSession: given, portraits, boys, onSettingsChange, o
   let body;
   switch (s.name) {
     case 'title':
-      body = <Title onSettings={() => setSettingsOpen(true)} canRejoin={versus?.canRejoin} onRejoin={() => versus?.rejoin()} />;
+      body = installGuide
+        ? <InstallGuide onPlay={() => setInstallGuide(false)} />
+        : <Title onSettings={() => setSettingsOpen(true)} canRejoin={versus?.canRejoin} onRejoin={() => versus?.rejoin()} />;
       break;
     case 'players':
       body = <Players portraits={portraits} login={s.login} />;

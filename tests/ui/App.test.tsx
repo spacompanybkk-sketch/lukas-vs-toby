@@ -412,6 +412,86 @@ describe('App flow', () => {
     }
   });
 
+  describe('the iPhone install guide', () => {
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+    /** Runs `f` as an iPhone browser tab: the UA and platform say iPhone, `navigator.standalone` as given. */
+    function asIphone(f: () => void, { phone = true, standalone = false }: { phone?: boolean; standalone?: boolean } = {}): void {
+      if (phone) document.documentElement.dataset.device = 'phone';
+      Object.defineProperty(navigator, 'userAgent', { configurable: true, value: IPHONE });
+      Object.defineProperty(navigator, 'platform', { configurable: true, value: 'iPhone' });
+      Object.defineProperty(navigator, 'standalone', { configurable: true, value: standalone });
+      try {
+        f();
+      } finally {
+        delete document.documentElement.dataset.device;
+        for (const k of ['userAgent', 'platform', 'standalone']) delete (navigator as unknown as Record<string, unknown>)[k];
+      }
+    }
+
+    it('an iPhone tab shows the guide instead of the Title; ▶ plays the button sound and shows the Title', () => {
+      asIphone(() => {
+        const onSound = vi.fn();
+        act(() => render(<App onSound={onSound} />, root));
+        expect(q('[data-screen="install"]')).not.toBeNull();
+        expect(q('[data-screen="title"]')).toBeNull();
+        tap('[data-action="play-here"]');
+        expect(onSound).toHaveBeenCalledWith('click');
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(need('[data-screen="title"]').textContent).toContain('PLAY');
+        // Answered for this page: back at the Title later, it does not come back.
+        tap('[data-action="play"]');
+        act(() => go({ name: 'title' }));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"]')).not.toBeNull();
+      });
+    });
+
+    it('an iPhone launched from the Home Screen gets the Title at once', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"]')).not.toBeNull();
+      }, { standalone: true });
+    });
+
+    it('never shows the guide without data-device, even with an iPhone UA', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"]')).not.toBeNull();
+      }, { phone: false });
+    });
+
+    it('never shows the guide on a non-phone (this test environment: no data-device, a desktop UA)', () => {
+      act(() => render(<App />, root));
+      expect(q('[data-screen="install"]')).toBeNull();
+      expect(q('[data-screen="title"]')).not.toBeNull();
+    });
+
+    it('does not block a screen the page goes to before ▶ (and is then answered)', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="install"]')).not.toBeNull();
+        act(() => go({ name: 'players' }));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="players"]')).not.toBeNull();
+        act(() => go({ name: 'title' }));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"]')).not.toBeNull();
+      });
+    });
+
+    it('the turn-your-phone picture still covers the guide in portrait', () => {
+      asIphone(() => {
+        setViewport(375, 667);
+        act(() => render(<App />, root));
+        expect(q('[data-screen="rotate"]')).not.toBeNull();
+        expect(need('[data-app]').getAttribute('aria-hidden')).toBe('true');
+        expect(q('[data-screen="install"]')).not.toBeNull();
+      });
+    });
+  });
+
   it('stops offering gestures once unmounted', () => {
     const onGesture = vi.fn(() => true);
     act(() => render(<App onGesture={onGesture} />, root));

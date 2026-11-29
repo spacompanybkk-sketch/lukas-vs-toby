@@ -1,0 +1,78 @@
+:root[data-device='phone'] .install {
+  /* The iPhone install guide (InstallGuide.tsx), shown on phones only. Every rule in this file is
+   * under :root[data-device='phone'] and nothing else is (no comment, @media or @keyframes outside
+   * a rule), so the file adds nothing to the iPad and desktop CSS (plan Task 6 guard). */
+  background: var(--c-sky);
+  overflow: hidden;
+}
+:root[data-device='phone'] .install__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 4vmin, 22px);
+  max-width: 100%;
+  max-height: 100%;
+}
+:root[data-device='phone'] .install__steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.6vmin, 12px);
+}
+:root[data-device='phone'] .install__step {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(4px, 1.6vmin, 10px);
+  padding: clamp(10px, 3vmin, 18px);
+  pointer-events: none;
+}
+:root[data-device='phone'] .install__num {
+  position: absolute;
+  top: calc(var(--px-line) * -1 - 10px);
+  left: calc(var(--px-line) * -1 - 10px);
+  display: block;
+  width: clamp(26px, 8vmin, 38px);
+  line-height: 0;
+}
+:root[data-device='phone'] .install__digit,
+:root[data-device='phone'] .install__arrow,
+:root[data-device='phone'] .install__pic {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+:root[data-device='phone'] .install__pointed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+:root[data-device='phone'] .install__glove {
+  display: block;
+  width: clamp(28px, 10vmin, 52px);
+  line-height: 0;
+  margin-left: clamp(-14px, -3vmin, -6px);
+}
+:root[data-device='phone'] .install__picbox {
+  display: block;
+  width: clamp(52px, 20vmin, 104px);
+  line-height: 0;
+}
+:root[data-device='phone'] .install__picbox--wide {
+  width: clamp(78px, 30vmin, 156px);
+}
+:root[data-device='phone'] [data-install-step='3'] [data-pic='key-card'] {
+  width: clamp(30px, 11vmin, 56px);
+}
+:root[data-device='phone'] .install__then {
+  display: block;
+  width: clamp(18px, 6vmin, 32px);
+  line-height: 0;
+}
+:root[data-device='phone'] .install__play {
+  min-width: max(64px, var(--btn-big-h));
+  min-height: max(64px, var(--btn-big-h));
+  --ico-size: clamp(32px, 11vmin, 52px);
+}
