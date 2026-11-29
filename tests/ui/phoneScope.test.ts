@@ -129,6 +129,18 @@ describe('the turn-your-phone picture (spec §5.6)', () => {
     for (const [h, w] of [[hMin, wMin], [hVw, wVw], [hMax, wMax]]) expect(Number(h) / Number(w)).toBeGreaterThanOrEqual(1.9);
   });
 
+  it('keeps the turned phone clear of the arrow: side margins of (height - width) / 2 at every clamp point', () => {
+    // The picture turns -90° about its centre; transform does not move the layout, so the phone would
+    // stick out sideways by (h - w) / 2 over the gap and cover part of the turn arrow.
+    const body = rule('.rotate__tablet')?.body ?? '';
+    const clamp = (prop: string) => (new RegExp(`(?:^|[;\\s])${prop}:\\s*clamp\\((\\d+)px,\\s*(\\d+)vw,\\s*(\\d+)px\\)`).exec(body) ?? []).slice(1).map(Number);
+    const w = clamp('width');
+    const h = clamp('height');
+    const m = clamp('margin-inline');
+    expect(m).toHaveLength(3);
+    expect(m).toEqual(h.map((hv, i) => (hv - (w[i] ?? 0)) / 2));
+  });
+
   it('gives the phone a notch block: a flat ink bar at the top of its screen', () => {
     expect(rule('.rotate__screen')?.body ?? '').toMatch(/position:\s*relative/);
     const notch = rule('.rotate__screen::before')?.body ?? '';

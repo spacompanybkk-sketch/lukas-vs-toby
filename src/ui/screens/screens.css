@@ -257,6 +257,8 @@ body.has-stage { --menu-backdrop: var(--menu-dim); }
   width: clamp(60px, 18vw, 100px);
   height: clamp(120px, 38vw, 210px);
   padding: 8px 5px;
+  /* Turned, the phone sticks out sideways by (height - width) / 2: keep that clear of the arrow. */
+  margin-inline: clamp(30px, 10vw, 55px);
 }
 :root[data-device='phone'] .rotate__screen { position: relative; }
 :root[data-device='phone'] .rotate__screen::before {
