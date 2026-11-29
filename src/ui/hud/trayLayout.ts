@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { CameraRig } from '../../render/CameraRig';
+import { isPhoneDevice } from '../../app/device';
 
 /**
  * Sizes for the bottom bar (card tray, hero button, spell buttons), worked out from the window:
@@ -173,6 +174,9 @@ function onResize(): void {
   for (const l of listeners) l(next);
 }
 
+/** Whether the first user added the phone-only listeners, so the last removes exactly those. */
+let phoneListening = false;
+
 /** The window as the bottom bar sees it; every user shares one resize listener. */
 export function useViewport(): Viewport {
   const [view, setView] = useState<Viewport>(() => current ?? (current = measure()));
@@ -182,6 +186,13 @@ export function useViewport(): Viewport {
       window.addEventListener('resize', onResize);
       window.addEventListener('orientationchange', onResize);
       window.visualViewport?.addEventListener('resize', onResize);
+      // Phones only: the bars can also move the visual viewport by scrolling it, and Android
+      // entering or leaving full screen re-sizes the page (spec §5.2).
+      phoneListening = isPhoneDevice();
+      if (phoneListening) {
+        window.visualViewport?.addEventListener('scroll', onResize);
+        document.addEventListener('fullscreenchange', onResize);
+      }
     }
     listeners.add(setView);
     onResize();
@@ -192,6 +203,10 @@ export function useViewport(): Viewport {
         window.removeEventListener('resize', onResize);
         window.removeEventListener('orientationchange', onResize);
         window.visualViewport?.removeEventListener('resize', onResize);
+        if (phoneListening) {
+          window.visualViewport?.removeEventListener('scroll', onResize);
+          document.removeEventListener('fullscreenchange', onResize);
+        }
       }
     };
   }, []);
