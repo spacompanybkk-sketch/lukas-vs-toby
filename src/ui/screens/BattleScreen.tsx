@@ -14,7 +14,7 @@ import { BaseBar } from '../hud/BaseBars';
 import { BossBar } from '../hud/BossBar';
 import type { BoyPortraits } from '../hud/BaseBars';
 import { CardTray } from '../hud/CardTray';
-import { useTrayLayout } from '../hud/trayLayout';
+import { isPhoneLayout, useTrayLayout } from '../hud/trayLayout';
 import { HERO_NAMES, HeroButton } from '../hud/HeroButton';
 import { SpellButtons } from '../hud/SpellButtons';
 import type { SpellButtonVM } from '../hud/SpellButtons';
@@ -455,9 +455,9 @@ function controllerPowers(ctl: Controller): BattlePowers | undefined {
  */
 function LiveBottom({ ctl, portraits, powers, boys }: { ctl: Controller; portraits: Record<string, string>; powers: BattlePowers | undefined; boys: BoyPortraits }) {
   const count = useComputed(() => (ctl.level?.belt === true ? ADVENTURE.beltSlots : ctl.hud.cards.value.length)).value;
-  const layout = useTrayLayout(count);
-  const powerDenied = useSignal(0);
   const side = ctl.playerFaction;
+  const layout = useTrayLayout(count, { side, belt: ctl.level?.belt === true });
+  const powerDenied = useSignal(0);
   const shown = powers ?? controllerPowers(ctl);
   const slot = shown !== undefined && (shown.hero !== undefined || shown.spells !== undefined)
     ? <LivePowers ctl={ctl} powers={shown} portrait={side === 'plants' ? boys.lukas : boys.toby} powerDenied={powerDenied} />
@@ -468,6 +468,10 @@ function LiveBottom({ ctl, portraits, powers, boys }: { ctl: Controller; portrai
       style={{
         gap: `${layout.barGap}px`, '--tray-gap': `${layout.gap}px`,
         '--bar-hero': `${layout.hero}px`, '--bar-spell': `${layout.spell}px`,
+        // Phones: the powers stand in a column on the player's edge, this far above the bar (hud.css).
+        ...(isPhoneLayout(layout)
+          ? { '--col-lift': `${layout.bar.top - layout.column.bottom}px`, '--col-w': `${layout.column.width}px` }
+          : {}),
       }}
     >
       {side === 'plants' && slot}

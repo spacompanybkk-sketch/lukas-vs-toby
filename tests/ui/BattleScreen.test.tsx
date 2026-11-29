@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
 import { signal } from '@preact/signals';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
@@ -310,5 +311,55 @@ describe('BattleScreen powers from the controller (wiring B)', () => {
     expect(root.querySelector('.hero-banner')).toBeNull();
     act(() => { banner.value = { side: 'plants', n: 2 }; });
     expect(need('.hero-banner').querySelector('img')?.getAttribute('src')).toBe('lukas.png');
+  });
+});
+
+describe('BattleScreen on a phone: the powers column (mobile Task 8)', () => {
+  const setViewport = (width: number, height: number): void => {
+    act(() => {
+      (window as unknown as { happyDOM: { setViewport(v: { width: number; height: number }): void } }).happyDOM.setViewport({ width, height });
+      window.dispatchEvent(new Event('resize'));
+    });
+  };
+  afterEach(() => {
+    delete document.documentElement.dataset.device;
+    setViewport(1024, 768);
+  });
+
+  for (const side of ['plants', 'zombies'] as const) {
+    it(`${side}: the column sits on the player's edge above the bar, with the phone hero and spell sizes`, () => {
+      document.documentElement.dataset.device = 'phone';
+      setViewport(667, 375);
+      const s = fakeSession();
+      (s.controller as { playerFaction: Faction }).playerFaction = side;
+      mount(s, {
+        hero: signal({ ready: true, fraction: 1 }), onHero: vi.fn(),
+        spells: signal([{ key: 'thunderbolt', ready: true, fraction: 1 }]), spellSelected: signal<string | null>(null), onSpell: vi.fn(),
+      });
+      const bottom = need('.battle__bottom');
+      const col = need('.battle__powers');
+      expect(bottom.contains(col)).toBe(true);
+      expect(col.classList.contains(`side-${side}`)).toBe(true);
+      expect(bottom.style.getPropertyValue('--bar-hero')).toBe('64px');
+      expect(bottom.style.getPropertyValue('--bar-spell')).toBe('48px');
+      // The column's bottom sits this far above the bar's top (phoneTrayLayout: bar.top - column.bottom).
+      const lift = parseFloat(bottom.style.getPropertyValue('--col-lift'));
+      expect(lift).toBeGreaterThanOrEqual(8);
+      expect(bottom.style.getPropertyValue('--col-w')).toBe('64px');
+    });
+  }
+
+  it('without the phone mark the bar carries no column properties', () => {
+    setViewport(667, 375);
+    mount(fakeSession(), { hero: signal({ ready: true, fraction: 1 }), onHero: vi.fn() });
+    const bottom = need('.battle__bottom');
+    expect(bottom.style.getPropertyValue('--col-lift')).toBe('');
+    expect(bottom.style.getPropertyValue('--col-w')).toBe('');
+  });
+
+  it('hud.css places the column on the player edge, phone-scoped', () => {
+    const css = readFileSync(`${process.cwd()}/src/ui/hud/hud.css`, 'utf8');
+    expect(css).toMatch(/:root\[data-device='phone'\] \.battle__powers \{[^}]*position: absolute;[^}]*bottom: calc\(100% \+ var\(--col-lift\)\);[^}]*flex-direction: column;/);
+    expect(css).toMatch(/:root\[data-device='phone'\] \.battle__powers\.side-zombies \{[^}]*right: 0;/);
   });
 });

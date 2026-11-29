@@ -293,3 +293,9 @@
 }
 .has-turntable .lresult__burst { width: clamp(80px, 16vh, 140px); height: clamp(80px, 16vh, 140px); }
 .lresult__next { display: inline-flex; align-items: center; gap: 6px; }
+:root[data-device='phone'] .hud-belt {
+  /* Phone belt (mobile Task 8): square cards in the same one-row bar as the tray, with the same
+   * padding; phoneTrayLayout counts the belt's 14 px of rubber on top. */
+  --card-h: var(--card-w);
+  padding: calc(var(--px-bev) + 8px);
+}

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -236,5 +237,56 @@ describe('CardTray', () => {
     expect(trayRows(5, 1024, 768)).toBe(1);
     expect(trayRows(6, 1024, 768)).toBe(1);
     expect(trayRows(0, 1024, 768)).toBe(1);
+  });
+});
+
+describe('CardTray on a phone (mobile Task 8)', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.device;
+  });
+
+  function mountPhone(over: Partial<CardTrayProps> = {}): void {
+    document.documentElement.dataset.device = 'phone';
+    viewport(667, 375);
+    mount({ cards: TEN, onShovel: vi.fn(), ...over });
+  }
+
+  it('draws square cards in one row from phoneTrayLayout, whatever the hand', () => {
+    mountPhone();
+    const t = tray();
+    expect(t.classList.contains('hud-tray--rows-1')).toBe(true);
+    expect(t.style.getPropertyValue('--tray-cols')).toBe('10');
+    expect(t.style.getPropertyValue('--tray-gap')).toBe('4px');
+    const w = parseFloat(t.style.getPropertyValue('--card-w'));
+    expect(w).toBeGreaterThanOrEqual(52);
+    expect(w).toBeLessThanOrEqual(64);
+    expect(t.style.getPropertyValue('--card-h')).toBe(t.style.getPropertyValue('--card-w'));
+  });
+
+  it('eight cards are 64 px squares at 667 x 375', () => {
+    mountPhone({ cards: TEN.slice(0, 8) });
+    expect(tray().style.getPropertyValue('--card-w')).toBe('64px');
+    expect(tray().style.getPropertyValue('--card-h')).toBe('64px');
+  });
+
+  it('shows no hotkey (no keyboard) and keeps the name only for screen readers; the art and price stay', () => {
+    mountPhone();
+    for (const c of cards()) {
+      expect(c.querySelector('.card__hotkey')).toBeNull();
+      expect(c.querySelector('.card__art')).not.toBeNull();
+      expect(c.querySelector('.card__price-num')?.textContent).not.toBe('');
+      // The name is in the markup for screen readers only; hud.css clips it out of sight on every device.
+      expect(c.querySelector('.card__name')).not.toBeNull();
+    }
+    const css = readFileSync(`${process.cwd()}/src/ui/hud/hud.css`, 'utf8');
+    expect(css).toMatch(/\.card__name \{[^}]*clip-path: inset\(50%\);/);
+    expect(css).toMatch(/:root\[data-device='phone'\] \.card__hotkey \{[^}]*display: none;/);
+  });
+
+  it('without the phone mark the same window keeps the hotkeys and the tall cards', () => {
+    viewport(667, 375);
+    mount({ cards: TEN });
+    expect(root.querySelectorAll('.card__hotkey')).toHaveLength(10);
+    expect(tray().style.getPropertyValue('--card-h')).not.toBe(tray().style.getPropertyValue('--card-w'));
   });
 });
