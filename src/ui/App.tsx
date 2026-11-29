@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Ref } from 'preact';
 import { BattleController } from '../app/BattleController';
 import type { BattleOptions } from '../app/BattleController';
-import { loadSettings, saveSettings } from '../app/settings';
+import { deviceDefaults, loadSettings, saveSettings } from '../app/settings';
 import { isPhoneDevice } from '../app/device';
 import { browserFullscreenEnv, phoneFullscreen } from '../app/fullscreen';
 import type { Settings } from '../app/settings';
@@ -193,7 +193,8 @@ export function App({ createSession: given, portraits, boys, onSettingsChange, o
   const createSession = given ?? (import.meta.env.DEV ? hudOnlySession : missingSession);
   const s = screen.value;
   const portrait = usePortrait();
-  const [settings, setSettings] = useState<Settings>(loadSettings);
+  // Phones start at Low when nothing is saved (the Stage in game.tsx reads the same defaults).
+  const [settings, setSettings] = useState<Settings>(() => loadSettings(undefined, deviceDefaults(isPhoneDevice())));
   const [settingsOpen, setSettingsOpen] = useState(false);
   useTouchHousekeeping(onGesture);
   // iPhone browser tab only (phones only; nothing is read without data-device): the install guide

@@ -311,6 +311,41 @@ describe('App flow', () => {
     expect(q('[data-screen="settings"]')).toBeNull();
   });
 
+  describe('quality defaults (mobile Task 7)', () => {
+    /** The quality the App starts with: what it reports first, and what its settings panel shows. */
+    function startingQuality(): string {
+      const onSettingsChange = vi.fn();
+      act(() => render(<App onSettingsChange={onSettingsChange} />, root));
+      expect(onSettingsChange).toHaveBeenCalledTimes(1);
+      tap('[data-action="settings"]');
+      const pressed = root.querySelector('[data-quality][aria-pressed="true"]')?.getAttribute('data-quality');
+      expect(pressed).toBe(onSettingsChange.mock.calls[0]?.[0].quality);
+      return pressed as string;
+    }
+
+    afterEach(() => {
+      delete document.documentElement.dataset.device;
+      localStorage.removeItem('lvt2_settings');
+    });
+
+    it('nothing saved on a phone starts at Low', () => {
+      localStorage.removeItem('lvt2_settings');
+      document.documentElement.dataset.device = 'phone';
+      expect(startingQuality()).toBe('low');
+    });
+
+    it('a saved High on a phone stays High', () => {
+      localStorage.setItem('lvt2_settings', JSON.stringify({ music: 0.6, sfx: 0.8, muted: false, quality: 'high' }));
+      document.documentElement.dataset.device = 'phone';
+      expect(startingQuality()).toBe('high');
+    });
+
+    it('nothing saved without data-device starts at High, as before', () => {
+      localStorage.removeItem('lvt2_settings');
+      expect(startingQuality()).toBe('high');
+    });
+  });
+
   it('turning the device to portrait pauses the battle and makes the game inert', () => {
     const { factory, sessions } = fakeFactory();
     toBattle(factory);
