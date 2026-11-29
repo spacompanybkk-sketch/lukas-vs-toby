@@ -250,3 +250,21 @@
 
 /* ---- With the 3D stage running, the menus show the demo battle behind a flat dim ---- */
 body.has-stage { --menu-backdrop: var(--menu-dim); }
+
+:root[data-device='phone'] .rotate__tablet {
+  /* On a phone the turn-your-device picture is a phone: narrow, about twice as tall as wide, thin
+   * edges, and a notch block at the top of its screen (spec §5.6). */
+  width: clamp(60px, 18vw, 100px);
+  height: clamp(120px, 38vw, 210px);
+  padding: 8px 5px;
+}
+:root[data-device='phone'] .rotate__screen { position: relative; }
+:root[data-device='phone'] .rotate__screen::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 30%;
+  width: 40%;
+  height: 6px;
+  background: var(--ink);
+}

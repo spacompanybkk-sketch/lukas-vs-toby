@@ -74,3 +74,66 @@ describe('phone scope', () => {
     expect(nonPhoneHash(SHEETS)).toBe(FROZEN);
   });
 });
+
+/** The declarations of the theme's bare `:root[data-device='phone']` rule. */
+function phoneTokens(): Map<string, string> {
+  const theme = SHEETS.find((s) => s.path === 'src/ui/theme.css');
+  const rule = parseCss(theme?.css ?? '').find((i) => i.kind === 'rule' && i.prelude === PHONE);
+  const out = new Map<string, string>();
+  for (const decl of (rule?.body ?? '').replace(/\/\*[\s\S]*?\*\//g, '').split(';')) {
+    const at = decl.indexOf(':');
+    if (at > 0) out.set(decl.slice(0, at).trim(), decl.slice(at + 1).trim().replace(/\s+/g, ' '));
+  }
+  return out;
+}
+
+describe('phone tokens (spec §6.1, §5.5)', () => {
+  it('sets the size tokens to the phone values', () => {
+    const t = phoneTokens();
+    expect({
+      hud: t.get('--hud-h'), btn: t.get('--btn-h'), big: t.get('--btn-big-h'),
+      pad: t.get('--panel-pad'), fsBig: t.get('--fs-big'), fsHuge: t.get('--fs-huge'),
+    }).toEqual({ hud: '44px', btn: '52px', big: '64px', pad: '12px', fsBig: '26px', fsHuge: '40px' });
+  });
+
+  it('reads the gutters through the four safe-area tokens', () => {
+    const t = phoneTokens();
+    expect(t.get('--safe-t')).toBe('env(safe-area-inset-top, 0px)');
+    expect(t.get('--safe-r')).toBe('env(safe-area-inset-right, 0px)');
+    expect(t.get('--safe-b')).toBe('env(safe-area-inset-bottom, 0px)');
+    expect(t.get('--safe-l')).toBe('env(safe-area-inset-left, 0px)');
+    expect(t.get('--gutter-x')).toBe('max(10px, var(--safe-l), var(--safe-r))');
+    expect(t.get('--gutter-top')).toBe('max(6px, var(--safe-t))');
+    expect(t.get('--gutter-bottom')).toBe('max(6px, var(--safe-b))');
+  });
+
+  it('adds no 100vh', () => {
+    for (const s of SHEETS) {
+      for (const it of parseCss(s.css)) if (isPhoneRule(it)) expect(it.body, `${s.path} ${it.prelude}`).not.toMatch(/100d?vh/);
+    }
+  });
+});
+
+describe('the turn-your-phone picture (spec §5.6)', () => {
+  const screens = SHEETS.find((s) => s.path === 'src/ui/screens/screens.css')?.css ?? '';
+  const rule = (sel: string) => parseCss(screens).find((i) => i.kind === 'rule' && i.prelude === `${PHONE} ${sel}`);
+
+  it('draws the tablet as a phone: narrower and taller than the tablet, in whole pixels', () => {
+    const body = rule('.rotate__tablet')?.body ?? '';
+    expect(body).toMatch(/width:\s*clamp\(/);
+    expect(body).toMatch(/height:\s*clamp\(/);
+    // Narrower than the tablet's 26vw, and about twice as tall as wide (the tablet is 37/26).
+    const [, wMin, wVw, wMax] = /width:\s*clamp\((\d+)px,\s*(\d+)vw,\s*(\d+)px\)/.exec(body) ?? [];
+    const [, hMin, hVw, hMax] = /height:\s*clamp\((\d+)px,\s*(\d+)vw,\s*(\d+)px\)/.exec(body) ?? [];
+    expect(Number(wVw)).toBeLessThan(26);
+    for (const [h, w] of [[hMin, wMin], [hVw, wVw], [hMax, wMax]]) expect(Number(h) / Number(w)).toBeGreaterThanOrEqual(1.9);
+  });
+
+  it('gives the phone a notch block: a flat ink bar at the top of its screen', () => {
+    expect(rule('.rotate__screen')?.body ?? '').toMatch(/position:\s*relative/);
+    const notch = rule('.rotate__screen::before')?.body ?? '';
+    expect(notch).toMatch(/content:\s*''/);
+    expect(notch).toMatch(/background:\s*var\(--ink\)/);
+    expect(notch).not.toMatch(/radius|gradient|blur/);
+  });
+});
