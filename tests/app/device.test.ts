@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyDeviceClass, isPhoneDevice } from '../../src/app/device';
 import type { DeviceFacts } from '../../src/app/phone';
@@ -62,5 +65,28 @@ describe('isPhoneDevice', () => {
     const doc = freshDoc();
     doc.documentElement.dataset.device = 'tablet';
     expect(isPhoneDevice(doc)).toBe(false);
+  });
+});
+
+describe('the entry (src/main.tsx)', () => {
+  // The browser proof (e2e/phone.spec.ts) checks this end to end; this keeps the wiring honest
+  // without a browser: the class is applied before the one chunk load, and the notice is gone.
+  const main = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../src/main.tsx'), 'utf8');
+
+  it('applies the device class with the read facts before loading the game chunk', () => {
+    const apply = main.indexOf('applyDeviceClass(readDeviceFacts(), document)');
+    const load = main.indexOf('loadChunk(');
+    expect(apply).toBeGreaterThan(-1);
+    expect(load).toBeGreaterThan(apply);
+  });
+
+  it('always loads the game and never the phone notice', () => {
+    expect(main.match(/loadChunk\(/g)).toHaveLength(1);
+    expect(main).toContain("import('./app/startGame')");
+    expect(main).not.toMatch(/PhoneNotice|isPhone\(/);
+  });
+
+  it('keeps the base stylesheet import', () => {
+    expect(main).toContain("import './ui/theme.css';");
   });
 });
