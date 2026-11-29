@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import type { Locator } from '@playwright/test';
 import type { Page } from './fixtures';
-import { forceResult, frames, glContexts, logIn, openTitle, tilePoint, waitLive } from './helpers';
+import { forceResult, frames, glContexts, logIn, openTitle, tilePoint, waitLive, sendZombieWave } from './helpers';
 
 // Step 3 (the Desert Canyon): world 3 end to end on both sides, one save per side carried through
 // the file's tests (in order, on both projects), as `meadow.spec` and `tundra.spec` do.
@@ -763,20 +763,6 @@ interface Cactus {
   defeated: boolean;
 }
 
-/** Zombies down every lane, never more than a child's crowd at once (see tundra.spec). */
-const sendWave = (page: Page): Promise<void> => page.evaluate(() => {
-  const c = (window.__lvt as any).session.controller;
-  if (c.match.state.winner !== null) return;
-  if (c.match.state.units.filter((u: any) => u.faction === 'zombies').length >= 30) return;
-  for (const lane of [0, 1, 2, 3, 4]) {
-    for (const unit of ['skeletonWarrior', 'brainEater']) {
-      c.match.state.players.zombies.energy = 5000;
-      c.match.state.players.zombies.recharge = {};
-      c.match.step([{ type: 'place', faction: 'zombies', unit, lane, col: 9 }]);
-    }
-  }
-});
-
 test('z3-8: the Cactus King - entrance card, boss bar with its face, needles, Kernel-pult summons, the spine plates at half health, phase 2\'s boulder rockfall, Walnuts, defeat; stars and coins', async ({ page }) => {
   test.setTimeout(300_000);
   await resume(page, 'zombies');
@@ -845,7 +831,7 @@ test('z3-8: the Cactus King - entrance card, boss bar with its face, needles, Ke
   const fight = (): Promise<Cactus> => page.evaluate(() => ({ ...(window.__lvt as any).__fight }));
   // Phase 1: a barrage of needles (each with its landing ring, never an acorn or a frozen melon) and Kernel-pult summons.
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await page.evaluate(() => (window.__lvt as any).fastForward(30));
     await frames(page, 1);
     const f = await fight();
@@ -861,7 +847,7 @@ test('z3-8: the Cactus King - entrance card, boss bar with its face, needles, Ke
     boss.hp = Math.ceil(boss.maxHp * 0.505);
   });
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     await frames(page, 1);
     const f = await fight();
@@ -872,7 +858,7 @@ test('z3-8: the Cactus King - entrance card, boss bar with its face, needles, Ke
   await snap(page, 'cactus-spine-plates');
   // Phase 2: boulders over three warned zombie tiles, in orange rings, then the blow.
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await page.evaluate(() => {
       const lvt = window.__lvt as any;
       const boss = lvt.session.controller.match.state.units.find((u: any) => u.key === 'cactusKing');
@@ -894,7 +880,7 @@ test('z3-8: the Cactus King - entrance card, boss bar with its face, needles, Ke
   });
   const coins = (await progress(page)).coins;
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     return (await fight()).defeated;
   }, { timeout: 120_000 }).toBe(true);

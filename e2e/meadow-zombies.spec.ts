@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import type { Locator } from '@playwright/test';
 import type { Page } from './fixtures';
-import { forceResult, frames, glContexts, logIn, openTitle, tilePoint, waitLive } from './helpers';
+import { forceResult, frames, glContexts, logIn, openTitle, tilePoint, waitLive, sendZombieWave } from './helpers';
 
 // Step 4, Task 9 (the Moonlit Meadow, the zombies' side): world 4 end to end for Toby, one save carried
 // through the file's tests (in order, on both projects), as `desert.spec` does for world 3. (`meadow.spec`
@@ -403,20 +403,6 @@ interface Fight {
   peashooters: boolean; avocados: boolean; defeated: boolean;
 }
 
-/** Zombies down every lane, never more than a child's crowd at once. */
-const sendWave = (page: Page): Promise<void> => page.evaluate(() => {
-  const c = (window.__lvt as any).session.controller;
-  if (c.match.state.winner !== null) return;
-  if (c.match.state.units.filter((u: any) => u.faction === 'zombies').length >= 30) return;
-  for (const lane of [0, 1, 2, 3, 4]) {
-    for (const unit of ['skeletonWarrior', 'brainEater']) {
-      c.match.state.players.zombies.energy = 5000;
-      c.match.state.players.zombies.recharge = {};
-      c.match.step([{ type: 'place', faction: 'zombies', unit, lane, col: 9 }]);
-    }
-  }
-});
-
 test('z4-8: the Glowcap - entrance card, boss bar with its face, spore bombs, Peashooter summons, the cap shells at half health, the spore cloud on four tiles, Avocado Bunkers, defeat; stars and coins', async ({ page }) => {
   test.setTimeout(300_000);
   await resume(page);
@@ -497,7 +483,7 @@ test('z4-8: the Glowcap - entrance card, boss bar with its face, spore bombs, Pe
   }, frac);
   // Phase 1: a barrage of spore bombs (never an acorn, a needle or a frozen melon) and Peashooter summons.
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await hold(0.52);
     await page.evaluate(() => (window.__lvt as any).fastForward(30));
     await frames(page, 1);
@@ -515,7 +501,7 @@ test('z4-8: the Glowcap - entrance card, boss bar with its face, spore bombs, Pe
     boss.hp = Math.ceil(boss.maxHp * 0.495);
   });
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await hold(0.1);
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     await frames(page, 1);
@@ -527,7 +513,7 @@ test('z4-8: the Glowcap - entrance card, boss bar with its face, spore bombs, Pe
   await snap(page, 'glowcap-cap-shells');
   // Phase 2: the spore cloud over four warned zombie tiles (a dither, the spots lit), then poison.
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await hold(0.1);
     await page.evaluate(() => (window.__lvt as any).fastForward(10));
     await frames(page, 1);
@@ -543,7 +529,7 @@ test('z4-8: the Glowcap - entrance card, boss bar with its face, spore bombs, Pe
   await snap(page, 'glowcap-phase2');
   // Avocado Bunkers come in phase 2.
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await hold(0.1);
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     return (await fight()).avocados;
@@ -555,7 +541,7 @@ test('z4-8: the Glowcap - entrance card, boss bar with its face, spore bombs, Pe
   });
   const coins = (await progress(page)).coins;
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     return (await fight()).defeated;
   }, { timeout: 120_000 }).toBe(true);

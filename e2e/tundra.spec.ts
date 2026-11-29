@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import type { Locator } from '@playwright/test';
 import type { Page } from './fixtures';
-import { forceResult, frames, glContexts, logIn, openTitle, waitLive } from './helpers';
+import { forceResult, frames, glContexts, logIn, openTitle, waitLive, sendZombieWave } from './helpers';
 
 // Step 2 (Tundra): the Frozen Tundra end to end, one save carried through the file's tests (in
 // order, on both projects), as `meadow.spec` does for the plants. A zombie player who has won the
@@ -330,25 +330,6 @@ interface Fight {
   stunned: number; defeated: boolean;
 }
 
-/**
- * Zombies down every lane (energy topped up, straight into the match as the screenshot tools do), so
- * the Melon always has someone to throw at, freeze and be bitten by. Never more than a child's crowd
- * at once: sent without a limit, two hundred of them bite the Melon down in seconds, before it has
- * shown its second phase.
- */
-const sendWave = (page: Page): Promise<void> => page.evaluate(() => {
-  const c = (window.__lvt as any).session.controller;
-  if (c.match.state.winner !== null) return;
-  if (c.match.state.units.filter((u: any) => u.faction === 'zombies').length >= 30) return;
-  for (const lane of [0, 1, 2, 3, 4]) {
-    for (const unit of ['skeletonWarrior', 'brainEater']) {
-      c.match.state.players.zombies.energy = 5000;
-      c.match.state.players.zombies.recharge = {};
-      c.match.step([{ type: 'place', faction: 'zombies', unit, lane, col: 9 }]);
-    }
-  }
-});
-
 test('z2-8: the Frost Melon - entrance card, boss bar with its face, a barrage of frozen melons, its summons, the ice plates at half health, phase 2\'s freeze of two lanes, defeat; stars and coins', async ({ page }) => {
   test.setTimeout(300_000);
   await resume(page);
@@ -387,8 +368,8 @@ test('z2-8: the Frost Melon - entrance card, boss bar with its face, a barrage o
     };
     lvt.__fight = f;
     const drawn = (o: any): boolean => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-    // Watched at the match itself, not at the controller: `sendWave` steps the match directly, and
-    // the Melon may pass its half-health mark (the shield's event) in one of those steps.
+    // Watched at the match itself, so every step is seen: the fast-forwards and each zombie of a wave
+    // (`sendZombieWave`), in any of which the Melon may pass its half-health mark (the shield's event).
     const step = c.match.step.bind(c.match);
     c.match.step = (commands: unknown) => {
       const events = step(commands);
@@ -429,7 +410,7 @@ test('z2-8: the Frost Melon - entrance card, boss bar with its face, a barrage o
   const fight = (): Promise<Fight> => page.evaluate(() => ({ ...(window.__lvt as any).__fight }));
   // Phase 1: a barrage (frozen melons, each with its landing ring, never an acorn) and a summon.
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await page.evaluate(() => (window.__lvt as any).fastForward(30));
     await frames(page, 1);
     const f = await fight();
@@ -443,7 +424,7 @@ test('z2-8: the Frost Melon - entrance card, boss bar with its face, a barrage o
     boss.hp = Math.ceil(boss.maxHp * 0.505);
   });
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     await frames(page, 1);
     const f = await fight();
@@ -453,7 +434,7 @@ test('z2-8: the Frost Melon - entrance card, boss bar with its face, a barrage o
   expect(await page.evaluate(() => (window.__lvt as any).stage.scene.getObjectByName('boss-shield-dome')?.visible ?? false)).toBe(false);
   // Phase 2: frosted over, it freezes two lanes (they blink blue, its crown lit), and the zombies there stand frozen.
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     // The Melon is kept standing (above a third) until its freeze has been seen.
     await page.evaluate(() => {
       const lvt = window.__lvt as any;
@@ -474,7 +455,7 @@ test('z2-8: the Frost Melon - entrance card, boss bar with its face, a barrage o
   });
   const coins = (await progress(page)).coins;
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     return (await fight()).defeated;
   }, { timeout: 120_000 }).toBe(true);

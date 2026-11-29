@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import type { Locator } from '@playwright/test';
 import type { Page } from './fixtures';
-import { forceResult, frames, glContexts, logIn, openTitle, tilePoint, waitLive } from './helpers';
+import { forceResult, frames, glContexts, logIn, openTitle, tilePoint, waitLive, sendZombieWave } from './helpers';
 
 // Step 5, Task 9 (the Backyard finale, the zombies' side): world 5 end to end for Toby, one save carried
 // through the file's tests (in order, on both projects), as `meadow-zombies.spec` does for world 4. (`backyard.spec`
@@ -313,20 +313,6 @@ interface Fight {
   boulders: boolean; acorns: boolean; defeated: boolean;
 }
 
-/** Zombies down every lane, never more than a child's crowd at once. */
-const sendWave = (page: Page): Promise<void> => page.evaluate(() => {
-  const c = (window.__lvt as any).session.controller;
-  if (c.match.state.winner !== null) return;
-  if (c.match.state.units.filter((u: any) => u.faction === 'zombies').length >= 30) return;
-  for (const lane of [0, 1, 2, 3, 4]) {
-    for (const unit of ['skeletonWarrior', 'brainEater']) {
-      c.match.state.players.zombies.energy = 5000;
-      c.match.state.players.zombies.recharge = {};
-      c.match.step([{ type: 'place', faction: 'zombies', unit, lane, col: 9 }]);
-    }
-  }
-});
-
 test('z5-8: King Sunflower - entrance card, boss bar with its face, seed barrage, Peashooter summons, the petals at two thirds and a third, the sunbeam on one lane and then two, Walnut Bombs and Pumpkin Squashes, defeat, the ending; stars and coins', async ({ page }) => {
   test.setTimeout(420_000);
   await resume(page);
@@ -408,7 +394,7 @@ test('z5-8: King Sunflower - entrance card, boss bar with its face, seed barrage
   }, frac);
   // Phase 1: a barrage of seeds and Peashooter summons.
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await hold(0.68);
     await page.evaluate(() => (window.__lvt as any).fastForward(30));
     await frames(page, 1);
@@ -426,7 +412,7 @@ test('z5-8: King Sunflower - entrance card, boss bar with its face, seed barrage
     boss.hp = Math.ceil(boss.maxHp * 0.655);
   });
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await hold(0.34);
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     await frames(page, 1);
@@ -438,7 +424,7 @@ test('z5-8: King Sunflower - entrance card, boss bar with its face, seed barrage
   await snap(page, 'sunflower-petals-shut');
   // Phase 2: the sunbeam warns one lane, lands and burns; Walnut Bombs grow.
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await hold(0.5); // well above the second mark: the whole phase is looked at (the Walnut Bombs come 12 s in)
     await page.evaluate(() => (window.__lvt as any).fastForward(10));
     await frames(page, 1);
@@ -454,7 +440,7 @@ test('z5-8: King Sunflower - entrance card, boss bar with its face, seed barrage
     boss.hp = Math.ceil(boss.maxHp * 0.325);
   });
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await hold(0.25); // a quarter of its health as a buffer: the crowd never ends the fight while a phase is looked at
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     await frames(page, 1);
@@ -462,7 +448,7 @@ test('z5-8: King Sunflower - entrance card, boss bar with its face, seed barrage
   }, { timeout: 90_000 }).toBe(true);
   await snap(page, 'sunflower-petals-shut-2');
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await hold(0.25); // a quarter of its health as a buffer: the crowd never ends the fight while a phase is looked at
     await page.evaluate(() => (window.__lvt as any).fastForward(10));
     await frames(page, 1);
@@ -482,12 +468,14 @@ test('z5-8: King Sunflower - entrance card, boss bar with its face, seed barrage
   });
   const coins = (await progress(page)).coins;
   await expect.poll(async () => {
-    await sendWave(page);
+    await sendZombieWave(page);
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
     return (await fight()).defeated;
   }, { timeout: 120_000 }).toBe(true);
   await snap(page, 'sunflower-defeat');
   expect(await page.evaluate(() => (window.__lvt as any).session.controller.match.state.winner)).toBe('zombies');
+  // The win went through the controller: the result is published (a winner it never saw would leave no result).
+  expect(await page.evaluate(() => (window.__lvt as any).session.controller.hud.result.value?.winner ?? null)).toBe('zombies');
   // The first win of the finale: the zombies' ending plays before the result.
   const ending = page.locator('[data-ending="zombies"].ending');
   await expect(ending).toBeVisible({ timeout: 30_000 });
