@@ -191,6 +191,11 @@ const PHONE_HUD_H = 44;
 const PHONE_GUTTER_TOP = 6;
 /** Kept clear between the column and the bar, and between the column and the lawn beside it. */
 const PHONE_CLEAR = 8;
+/**
+ * A bar under the phone strip (a level's clock or wave bar, the boss bar): spec §6.2 caps each at
+ * 20 px, and the camera's free top counts them at that (`phoneHudFree`'s `bars`).
+ */
+export const PHONE_HUD_BAR = 20;
 
 /** The strip's bottom edge (CSS px from the top of the window). */
 function phoneStripBottom(view: Viewport): number {

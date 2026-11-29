@@ -14,7 +14,9 @@ import { BaseBar } from '../hud/BaseBars';
 import { BossBar } from '../hud/BossBar';
 import type { BoyPortraits } from '../hud/BaseBars';
 import { CardTray } from '../hud/CardTray';
-import { isPhoneLayout, useTrayLayout } from '../hud/trayLayout';
+import { PHONE_HUD_BAR, isPhoneLayout, phoneHudFree, useTrayLayout, useViewport } from '../hud/trayLayout';
+import { isPhoneDevice } from '../../app/device';
+import type { ScreenShares } from '../../render/CameraRig';
 import { HERO_NAMES, HeroButton } from '../hud/HeroButton';
 import { SpellButtons } from '../hud/SpellButtons';
 import type { SpellButtonVM } from '../hud/SpellButtons';
@@ -101,6 +103,11 @@ export interface BattleSessionLike {
   skipBossEntrance?(): void;
   /** The 2X button (none: not offered, as in a two-player Versus). */
   speed?: SpeedLike;
+  /**
+   * Phones: the battle HUD takes `hud` of the screen, so the lawn shot is fitted around it; null
+   * when the battle screen goes (the real session hands it to the stage).
+   */
+  fitPhoneHud?(hud: ScreenShares | null): void;
 }
 
 /** What the 2X button reads and calls (the real session's `BattleSpeed`). */
@@ -265,6 +272,7 @@ export function BattleScreen(props: BattleScreenProps) {
         )}
       </ResultClears>
       <LiveBottom ctl={ctl} portraits={portraits} powers={powers} boys={boys} />
+      {isPhoneDevice() && <PhoneCameraFit session={session} bossBar={bossBar !== undefined} />}
       {ctl.levelHud !== undefined && session.tileToClient !== undefined && (
         <IncomingCues incoming={ctl.levelHud.incoming} at={(lane, side) => session.tileToClient?.(lane, side === 'zombies' ? 9 : 0) ?? null} />
       )}
@@ -447,6 +455,31 @@ function controllerPowers(ctl: Controller): BattlePowers | undefined {
   };
 }
 
+/** How many cards the bottom bar lays out for: the belt's slots in a conveyor level, else the hand. */
+const barCount = (ctl: Controller): number => (ctl.level?.belt === true ? ADVENTURE.beltSlots : ctl.hud.cards.value.length);
+
+/**
+ * Phones only (spec §6.3): hands the session the share of the screen this HUD takes (the strip and
+ * the bars under it, the bottom bar, the powers column), so the lawn shot is fitted around it, and
+ * again whenever the window, the hand or the bars change; null when the screen goes. The bars are
+ * a level's goal bar and the boss bar, counted for the whole battle (not dropped at the result, so
+ * the victory shot does not jump). Draws nothing.
+ */
+function PhoneCameraFit({ session, bossBar }: { session: BattleSessionLike; bossBar: boolean }) {
+  const ctl = session.controller;
+  const count = useComputed(() => barCount(ctl)).value;
+  const layout = useTrayLayout(count, { side: ctl.playerFaction, belt: ctl.level?.belt === true });
+  const view = useViewport();
+  const info = ctl.level ?? null;
+  const goalBar = info !== null && (info.goalSeconds !== null || info.lastWave > 0);
+  const bars = PHONE_HUD_BAR * ((goalBar ? 1 : 0) + (bossBar || info?.mode === 'boss' ? 1 : 0));
+  useEffect(() => {
+    if (isPhoneLayout(layout)) session.fitPhoneHud?.(phoneHudFree(view, layout, bars));
+  }, [session, view, layout, bars]);
+  useEffect(() => () => session.fitPhoneHud?.(null), [session]);
+  return null;
+}
+
 /**
  * The bottom bar: the tray, with the player's powers beside it on his side. Re-renders only when
  * the number of cards (and so the row layout) changes; each block inside reads its own signals.
@@ -454,7 +487,7 @@ function controllerPowers(ctl: Controller): BattlePowers | undefined {
  * the tray.
  */
 function LiveBottom({ ctl, portraits, powers, boys }: { ctl: Controller; portraits: Record<string, string>; powers: BattlePowers | undefined; boys: BoyPortraits }) {
-  const count = useComputed(() => (ctl.level?.belt === true ? ADVENTURE.beltSlots : ctl.hud.cards.value.length)).value;
+  const count = useComputed(() => barCount(ctl)).value;
   const side = ctl.playerFaction;
   const layout = useTrayLayout(count, { side, belt: ctl.level?.belt === true });
   const powerDenied = useSignal(0);
