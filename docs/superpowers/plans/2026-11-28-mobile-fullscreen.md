@@ -306,6 +306,7 @@ The 20 rulings in spec §3 apply. These are the extra ones for execution:
   - `CameraRig.framePhoneLawn(aspect: number, free: { top: number; bottom: number; left: number; right: number })`. It supports asymmetric sides: `Subject` gains optional `freeLeft`/`freeRight`, and when they are absent the maths is today's symmetric path, untouched;
   - a phone shot within spec §6.3's bounds (pitch 55–65°, FOV 24–30°, box crop to x [−0.6, 10.6]). The chosen values are named constants and recorded in the ledger.
   - The free shares come from one function, `phoneHudFree(view, layout, bars)`, shared by the Stage and the tray.
+  - `useViewport`'s probe (`src/ui/hud/trayLayout.ts` ~156) must also read `--gutter-top` on phones (spec §5.5), for the camera's free top; Task 6 set the token but left the probe to this task.
 
 - [ ] **Step 1: Write the failing tests:**
   - at 667×375 (no insets) and 932×430 (insets 59/0/21/59), with full hands, the boss bar on and off, and the powers column on the left and on the right: every tile's projected box meets the minimums of spec §6.3;
