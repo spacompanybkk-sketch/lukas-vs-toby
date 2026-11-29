@@ -248,5 +248,86 @@ describe('shotdiff', () => {
       expect(run(A, B, '--list', list).status).toBe(1);
       expect(run(A).status).toBe(2);
     });
+
+    /** Two folders: good.png identical, bad.png good in A and truncated in B. */
+    const corruptPair = () => {
+      root = mkdtempSync(path.join(tmpdir(), 'shotdiff-bad-'));
+      const A = path.join(root, 'a');
+      const B = path.join(root, 'b');
+      mkdirSync(A);
+      mkdirSync(B);
+      const good = encodePng(2, 2, new Uint8Array(16));
+      writeFileSync(path.join(A, 'good.png'), good);
+      writeFileSync(path.join(B, 'good.png'), good);
+      writeFileSync(path.join(A, 'bad.png'), good);
+      writeFileSync(path.join(B, 'bad.png'), good.subarray(0, 20));
+      return { A, B };
+    };
+
+    it('reports an unreadable PNG per file and fails only when it is listed', () => {
+      const { A, B } = corruptPair();
+      const unlisted = compareDirs(A, B, ['good.png']);
+      expect(unlisted.lines[0]).toMatch(/^bad\.png: unreadable \(.*png: .*\)$/);
+      expect(unlisted.lines[1]).toBe('good.png: same');
+      expect(unlisted.failed).toBe(false);
+      expect(compareDirs(A, B, ['good.png', 'bad.png']).failed).toBe(true);
+    });
+
+    it('the CLI keeps going past an unreadable PNG: exit 0 when unlisted, exit 1 with a clear line when listed', () => {
+      const { A, B } = corruptPair();
+      const cli = path.resolve(import.meta.dirname, '../../tools/shotdiff.mjs');
+      const list = path.join(root, 'list.txt');
+      writeFileSync(list, 'good.png\n');
+      const ok = spawnSync(process.execPath, [cli, A, B, '--list', list], { encoding: 'utf8' });
+      expect(ok.status).toBe(0);
+      expect(ok.stdout).toMatch(/^bad\.png: unreadable \(/m);
+      expect(ok.stdout).toMatch(/^good\.png: same$/m);
+      writeFileSync(list, 'good.png\nbad.png\n');
+      const bad = spawnSync(process.execPath, [cli, A, B, '--list', list], { encoding: 'utf8' });
+      expect(bad.status).toBe(1);
+      expect(bad.stdout).toMatch(/^bad\.png: unreadable \(png: truncated/m);
+      expect(bad.stdout).toMatch(/^good\.png: same$/m);
+      expect(bad.stderr).not.toMatch(/\n\s+at /); // no stack trace
+    });
+
+    it('the CLI exits 2 with a message, not a stack trace, for a missing list file or folder', () => {
+      const { A, B } = corruptPair();
+      const cli = path.resolve(import.meta.dirname, '../../tools/shotdiff.mjs');
+      const noList = spawnSync(process.execPath, [cli, A, B, '--list', path.join(root, 'nope.txt')], { encoding: 'utf8' });
+      expect(noList.status).toBe(2);
+      expect(noList.stderr).toMatch(/nope\.txt/);
+      expect(noList.stderr).not.toMatch(/\n\s+at /);
+      const noDir = spawnSync(process.execPath, [cli, A, path.join(root, 'nodir')], { encoding: 'utf8' });
+      expect(noDir.status).toBe(2);
+      expect(noDir.stderr).toMatch(/nodir/);
+      expect(noDir.stderr).not.toMatch(/\n\s+at /);
+    });
+
+    it('normalises list entries with a leading ./ or backslashes', () => {
+      root = mkdtempSync(path.join(tmpdir(), 'shotdiff-norm-'));
+      const A = path.join(root, 'a');
+      const B = path.join(root, 'b');
+      mkdirSync(path.join(A, 'ipad'), { recursive: true });
+      mkdirSync(path.join(B, 'ipad'), { recursive: true });
+      const plain = encodePng(2, 2, new Uint8Array(16));
+      writeFileSync(path.join(A, 'ipad', 'menu.png'), plain);
+      writeFileSync(path.join(B, 'ipad', 'menu.png'), plain);
+      for (const entry of ['./ipad/menu.png', 'ipad\\menu.png', '.\\ipad\\menu.png']) {
+        const out = compareDirs(A, B, [entry]);
+        expect(out.lines).toEqual(['ipad/menu.png: same']);
+        expect(out.failed).toBe(false);
+      }
+    });
+
+    it('states a size change explicitly', () => {
+      root = mkdtempSync(path.join(tmpdir(), 'shotdiff-size-'));
+      const A = path.join(root, 'a');
+      const B = path.join(root, 'b');
+      mkdirSync(A);
+      mkdirSync(B);
+      writeFileSync(path.join(A, 'tall.png'), encodePng(2, 2, new Uint8Array(16)));
+      writeFileSync(path.join(B, 'tall.png'), encodePng(2, 3, new Uint8Array(24)));
+      expect(compareDirs(A, B).lines).toEqual(['tall.png: 2 px differ (0,2)-(1,2) [size 2x2 vs 2x3]']);
+    });
   });
 });

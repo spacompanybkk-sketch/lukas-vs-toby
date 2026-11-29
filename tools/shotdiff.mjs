@@ -3,10 +3,12 @@
 //   node tools/shotdiff.mjs <dirA> <dirB> [--list deterministic.txt]
 //
 // Prints one line per file (path relative to the folders): `same`, `N px differ (x0,y0)-(x1,y1)`
-// or `missing` (absent from either folder). Exits 1 if any listed file differs or is missing.
+// (with ` [size WxH vs WxH]` appended when the sizes differ), `missing` (absent from either
+// folder) or `unreadable (reason)` (not a PNG this tool can decode). Exits 1 if any listed file
+// differs, is missing or is unreadable; exits 2 on bad usage or a missing folder or list file.
 // Without --list every file counts as listed. The list holds one relative path per line;
-// blank lines and lines starting with # are ignored.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+// blank lines and lines starting with # are ignored; `./` and backslashes are normalised.
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodePng } from './png.mjs';
@@ -67,7 +69,12 @@ function listPngs(dir, prefix = '') {
  */
 export function compareDirs(dirA, dirB, listLines) {
   const listed = listLines
-    ? new Set(listLines.map((line) => line.trim()).filter((line) => line && !line.startsWith('#')))
+    ? new Set(
+        listLines
+          .map((line) => line.trim())
+          .filter((line) => line && !line.startsWith('#'))
+          .map((line) => path.posix.normalize(line.replace(/\\/g, '/'))),
+      )
     : null;
   const names = new Set([...listPngs(dirA), ...listPngs(dirB), ...(listed ?? [])]);
   const lines = [];
@@ -81,9 +88,23 @@ export function compareDirs(dirA, dirB, listLines) {
       result = 'missing';
       ok = false;
     } else {
-      const { count, bbox } = diffImages(decodePng(readFileSync(fileA)), decodePng(readFileSync(fileB)));
-      ok = count === 0;
-      result = bbox ? `${count} px differ (${bbox.x0},${bbox.y0})-(${bbox.x1},${bbox.y1})` : 'same';
+      let a;
+      let b;
+      try {
+        a = decodePng(readFileSync(fileA));
+        b = decodePng(readFileSync(fileB));
+      } catch (err) {
+        result = `unreadable (${err instanceof Error ? err.message : String(err)})`;
+        ok = false;
+      }
+      if (a && b) {
+        const { count, bbox } = diffImages(a, b);
+        ok = count === 0;
+        result = bbox ? `${count} px differ (${bbox.x0},${bbox.y0})-(${bbox.x1},${bbox.y1})` : 'same';
+        if (a.width !== b.width || a.height !== b.height) {
+          result += ` [size ${a.width}x${a.height} vs ${b.width}x${b.height}]`;
+        }
+      }
     }
     lines.push(`${name}: ${result}`);
     if (!ok && (!listed || listed.has(name))) failed = true;
@@ -101,10 +122,23 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exitCode = 2;
   } else {
     const [dirA, dirB] = /** @type {[string, string]} */ (dirs);
-    const { lines, failed } = compareDirs(dirA, dirB, listFile ? readFileSync(listFile, 'utf8').split(/\r?\n/) : undefined);
-    for (const line of lines) console.log(line);
-    // exitCode rather than process.exit(): on Node 25, process.exit() after decoding large images
-    // sometimes hangs for good in platform shutdown; letting the process end on its own does not.
-    process.exitCode = failed ? 1 : 0;
+    let report;
+    try {
+      for (const dir of [dirA, dirB]) {
+        if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Error(`not a folder: ${dir}`);
+      }
+      const listLines = listFile ? readFileSync(listFile, 'utf8').split(/\r?\n/) : undefined;
+      report = compareDirs(dirA, dirB, listLines);
+    } catch (err) {
+      console.error(`shotdiff: ${err instanceof Error ? err.message : String(err)}`);
+      console.error('usage: node tools/shotdiff.mjs <dirA> <dirB> [--list deterministic.txt]');
+      process.exitCode = 2;
+    }
+    if (report) {
+      for (const line of report.lines) console.log(line);
+      // exitCode rather than process.exit(): on Node 25, process.exit() after decoding large images
+      // sometimes hangs for good in platform shutdown; letting the process end on its own does not.
+      process.exitCode = report.failed ? 1 : 0;
+    }
   }
 }
