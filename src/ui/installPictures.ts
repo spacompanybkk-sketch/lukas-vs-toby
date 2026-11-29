@@ -1,5 +1,5 @@
 import type { PixelArt } from './hud/PixelIcon';
-import { art } from './screens/boardPictures';
+import { PALETTE, art } from './screens/boardPictures';
 import { outlined } from './screens/pictures';
 
 /**
@@ -50,9 +50,10 @@ export const ADD_HOME: PixelArt = art([
 
 /**
  * A phone on its side showing the Home Screen: two rows of app squares on sky, and the game's own
- * square (green plant corner, purple zombie corner) in a yellow glow.
+ * square in a yellow glow, in the real app icon's colours (tools/app-icons.mjs): a green plant top
+ * left and a grey-green zombie bottom right, split corner to corner by sky.
  */
-export const HOME_GRID: PixelArt = art([
+export const HOME_GRID: PixelArt = Object.freeze({ palette: Object.freeze({ ...PALETTE, z: '#9DB08E' }), rows: art([
   'oooooooooooooooooooooooo',
   'oSSSSSSSSSSSSSSSSSSSSSSo',
   'oSkkkkkkkkkkkkkkkkkkkkSo',
@@ -62,14 +63,14 @@ export const HOME_GRID: PixelArt = art([
   'oSkkkkkkkkkkkkkkkkkkkkSo',
   'oSkkkkkkkkkkkkkkkkkkkkSo',
   'oSkkkkkkkkkkyyyyykkkkkSo',
-  'oSkKKKkkhhhkyggPykmmmkSo',
-  'oSkKKKkkhhhkygPPykmmmkSo',
-  'oSkKKKkkhhhkyPPPykmmmkSo',
+  'oSkKKKkkhhhkyggkykmmmkSo',
+  'oSkKKKkkhhhkygkzykmmmkSo',
+  'oSkKKKkkhhhkykzzykmmmkSo',
   'oSkkkkkkkkkkyyyyykkkkkSo',
   'oSkkkkkkkkkkkkkkkkkkkkSo',
   'oSSSSSSSSSSSSSSSSSSSSSSo',
   'oooooooooooooooooooooooo',
-]);
+]).rows });
 
 /** A players' card (a face on cream) with a gold key under it: log in again in the new app. */
 export const KEY_CARD: PixelArt = art([

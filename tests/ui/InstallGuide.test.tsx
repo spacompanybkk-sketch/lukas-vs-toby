@@ -80,6 +80,18 @@ describe('the pictures', () => {
     });
   }
 
+  it("draws the game's square on the Home Screen in the real app icon's colours", () => {
+    // tools/app-icons.mjs: a green Peashooter and a grey-green zombie on sky, inside the yellow glow.
+    const ring = HOME_GRID.rows.map((row) => row.indexOf('y')).find((i) => i >= 0) ?? -1;
+    const top = HOME_GRID.rows.findIndex((row) => row.includes('y'));
+    const inner = HOME_GRID.rows.slice(top + 1, top + 4).map((row) => row.slice(ring + 1, ring + 4));
+    const colours = new Set(inner.join('').split('').map((ch) => HOME_GRID.palette[ch]?.toUpperCase()));
+    expect(colours).toEqual(new Set(['#58C13B', '#9DB08E', '#5EC8FF']));
+    // Plant top left, zombie bottom right.
+    expect(HOME_GRID.palette[inner[0]?.charAt(0) ?? '']?.toUpperCase()).toBe('#58C13B');
+    expect(HOME_GRID.palette[inner[2]?.charAt(2) ?? '']?.toUpperCase()).toBe('#9DB08E');
+  });
+
   it('has three number pictures, 1 2 3, all different', () => {
     expect(DIGITS).toHaveLength(3);
     expect(new Set(DIGITS.map((d) => d.rows.join('|'))).size).toBe(3);
@@ -99,15 +111,13 @@ afterEach(() => {
   setUiSound(null);
 });
 
-/** Text a child would have to read: any non-blank text node not inside an aria-hidden picture. */
-function readableText(el: Element): string[] {
+/** Every non-blank text node in the layer, aria-hidden boxes included: the guide has none at all. */
+function textNodes(el: Element): string[] {
   const out: string[] = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
     const text = (n.textContent ?? '').trim();
-    if (text === '') continue;
-    if (n.parentElement?.closest('[aria-hidden="true"]') !== null) continue;
-    out.push(text);
+    if (text !== '') out.push(text);
   }
   return out;
 }
@@ -138,10 +148,10 @@ describe('<InstallGuide>', () => {
     expect(play?.querySelector('.ico--play')).not.toBeNull();
   });
 
-  it('has no words a child must read (every picture is aria-hidden; labels are for screen readers)', () => {
+  it('has no text nodes at all, not even inside aria-hidden pictures (labels are for screen readers)', () => {
     act(() => render(<InstallGuide onPlay={() => {}} />, root));
     const layer = root.querySelector('[data-screen="install"]') as HTMLElement;
-    expect(readableText(layer)).toEqual([]);
+    expect(textNodes(layer)).toEqual([]);
     for (const svg of layer.querySelectorAll('svg')) expect(svg.closest('[aria-hidden="true"]')).not.toBeNull();
     expect(layer.querySelector('[data-action="play-here"]')?.getAttribute('aria-label')).toBeTruthy();
   });
