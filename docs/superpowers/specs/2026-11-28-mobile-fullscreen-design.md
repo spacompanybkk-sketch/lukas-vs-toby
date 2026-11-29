@@ -258,7 +258,13 @@ The phone shot may differ from the iPad's in three ways, all of which keep the t
 
 The implementer chooses the combination that maximises the smallest tile and records it.
 
-*Amended in Task 9 (ruling):* with the phone HUD as built (strip 55, bar 87–102, powers column 82 px on one side) no pitch or FOV in these bounds reaches the minimums below while the frame box keeps the iPad's 2.4 of height and its z lips (best: about 0.77 of them). The phone frame box is therefore the lawn itself in depth and nearly flat: x [−0.6, 10.6], y [0, 0.8], z [0, 5]. A short unit on the back lane stays below the strip; a tall one reaches up behind it. Chosen: pitch 59°, FOV 29° (`PHONE_PITCH_DEG`, `PHONE_FOV_DEG`, `PHONE_LAWN_BOX` in `CameraRig.ts`), which meet every minimum with about 4% to spare for hands of 8–10, both sides, the boss bar on or off. Cost if wrong: back-lane heads under the strip on a phone; y up to 1.0 still meets them (by about 1%); 1.2 does not.
+*Amended in Task 9 (ruling):* with the phone HUD as built (strip 55, bar 87–102, powers column 82 px on one side) no pitch or FOV in these bounds reaches the minimums below while the frame box keeps the iPad's 2.4 of height and its z lips (best: about 0.77 of them). The phone frame box is therefore the lawn itself in depth and nearly flat: x [−0.6, 10.6], y [0, 0.8], z [0, 5]. A short unit on the back lane stays below the strip; a tall one reaches up behind it. Chosen: pitch 59°, FOV 29° (`PHONE_PITCH_DEG`, `PHONE_FOV_DEG`, `PHONE_LAWN_BOX` in `CameraRig.ts`), which meet every minimum with about 4% to spare for hands of 8–10, both sides, with no bar or one 20 px bar under the strip. Cost if wrong: back-lane heads under the strip on a phone; y up to 1.0 still meets them (by about 1%); 1.2 does not.
+
+*Accepted shortfall (Task 9 fix round 1, controller ruling):* two HUDs the game builds miss the minimums above with this camera, and are accepted for now (about 92–97% of them, pinned in `tests/render/phoneFraming.test.ts` at the measured sizes as named floors):
+- plant boss levels (p1-8 … p5-8): the wave bar and the boss bar stacked, 40 px. At 667×375: back 35.0×28.8, front 38.8×35.6. At 932×430: back 42.7×35.0, front 47.8×43.9.
+- conveyor levels (p/z 1-5, p2-3 … z5-5): the belt and its wave bar. At 667×375: back 36.4×29.5, front 40.6×36.8. At 932×430: back 44.2×35.6, front 49.6×45.1.
+
+Task 11 revisits this: merge the wave and boss bars into one bar on phones, re-measure, and re-tune the box height (and the pitch, 57° measured best for the worst cases) so these levels meet the minimums.
 
 Measured while planning (`CameraRig` maths, phone HUD of 56 px top and 94 px bottom):
 
