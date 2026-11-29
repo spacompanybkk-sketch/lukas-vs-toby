@@ -1096,3 +1096,22 @@ describe('BattleSession online', () => {
     expect(a.session.controller.hud.paused.value).toBe(false);
   });
 });
+
+describe('BattleSession hands the phone HUD to the stage (mobile Task 9)', () => {
+  it('passes the free shares, and null, to a stage that frames a phone lawn', () => {
+    const stage = Object.assign(fakeStage(), { fitPhoneHud: vi.fn() });
+    const { session } = make(stage);
+    const hud = { top: 0.15, bottom: 0.27, left: 0.12, right: 0.02 };
+    session.fitPhoneHud(hud);
+    session.fitPhoneHud(null);
+    expect(stage.fitPhoneHud.mock.calls).toEqual([[hud], [null]]);
+  });
+
+  it('does nothing with a stage that has no phone framing', () => {
+    const stage = fakeStage();
+    const { session } = make(stage);
+    const before = stage.camera.matrixWorld.elements.slice();
+    expect(() => session.fitPhoneHud({ top: 0.15, bottom: 0.27, left: 0.12, right: 0.02 })).not.toThrow();
+    expect(stage.camera.matrixWorld.elements).toEqual(before);
+  });
+});
