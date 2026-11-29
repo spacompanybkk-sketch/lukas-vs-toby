@@ -7,6 +7,7 @@ import type { CardVM } from '../../src/app/BattleController';
 import { PLANT_KEYS, UNIT_INFO } from '../../src/data/units';
 import { CardTray, rechargeStep, trayRows } from '../../src/ui/hud/CardTray';
 import type { CardTrayProps } from '../../src/ui/hud/CardTray';
+import { phoneTrayLayout } from '../../src/ui/hud/trayLayout';
 
 const CARDS: CardVM[] = [
   { unit: 'peashooter', name: 'Peashooter', price: 100, hotkey: '1', affordable: true, rechargeFraction: 0 },
@@ -281,6 +282,31 @@ describe('CardTray on a phone (mobile Task 8)', () => {
     const css = readFileSync(`${process.cwd()}/src/ui/hud/hud.css`, 'utf8');
     expect(css).toMatch(/\.card__name \{[^}]*clip-path: inset\(50%\);/);
     expect(css).toMatch(/:root\[data-device='phone'\] \.card__hotkey \{[^}]*display: none;/);
+  });
+
+  // Mobile Task 9 (Task 8 review, Minors 2 and 3). The window as useViewport reads it in happy-dom:
+  // no gutter tokens, so the probe's defaults 12 and 10.
+  const SE = { width: 667, height: 375, gutterX: 12, gutterBottom: 10 };
+
+  it('lays out for its own side: a zombie hand of ten has no shovel, so bigger cards than a plant hand', () => {
+    const zombies = phoneTrayLayout(10, SE, { side: 'zombies' }).card;
+    const plants = phoneTrayLayout(10, SE, { side: 'plants' }).card;
+    expect(zombies).toBeGreaterThan(plants);
+    mountPhone({ side: 'zombies' });
+    expect(tray().style.getPropertyValue('--card-w')).toBe(`${zombies}px`);
+  });
+
+  it('a plants battle then a zombies battle at the same window and hand do not share a layout', () => {
+    mountPhone({ side: 'plants' });
+    expect(tray().style.getPropertyValue('--card-w')).toBe(`${phoneTrayLayout(10, SE, { side: 'plants' }).card}px`);
+    act(() => render(null, root));
+    mountPhone({ side: 'zombies' });
+    expect(tray().style.getPropertyValue('--card-w')).toBe(`${phoneTrayLayout(10, SE, { side: 'zombies' }).card}px`);
+  });
+
+  it('hud.css pads the phone tray by the bevel and 8 px, as phoneTrayLayout counts it', () => {
+    const css = readFileSync(`${process.cwd()}/src/ui/hud/hud.css`, 'utf8');
+    expect(css).toMatch(/:root\[data-device='phone'\] \.hud-tray \{[^}]*padding: calc\(var\(--px-bev\) \+ 8px\);/);
   });
 
   it('without the phone mark the same window keeps the hotkeys and the tall cards', () => {

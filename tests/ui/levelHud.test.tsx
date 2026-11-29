@@ -464,8 +464,18 @@ describe('the level result', () => {
 });
 
 describe('a conveyor level on a phone (mobile Task 8)', () => {
+  // The window size as it was before each test here, put back after it, so a block added below
+  // this one never runs at a phone's size (Task 8 review, Minor 4).
+  let innerW: PropertyDescriptor | undefined;
+  let innerH: PropertyDescriptor | undefined;
+  beforeEach(() => {
+    innerW = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+    innerH = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+  });
   afterEach(() => {
     delete document.documentElement.dataset.device;
+    if (innerW) Object.defineProperty(window, 'innerWidth', innerW);
+    if (innerH) Object.defineProperty(window, 'innerHeight', innerH);
   });
 
   it('the belt is the bar: the column keeps clear of the taller belt, from the same layout as the belt\'s cards', () => {
