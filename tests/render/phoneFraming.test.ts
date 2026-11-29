@@ -56,14 +56,44 @@ function laneTiles(camera: PerspectiveCamera, v: Viewport, lane: number): [numbe
 }
 
 /** Every case of the plan: both phones, both sides (column left, column right), full and 64 px hands, boss bar off and on. */
-const CASES: [string, Viewport, Faction, number, number][] = [];
+type Case = [string, Viewport, Faction, number, number, boolean];
+const CASES: Case[] = [];
 for (const [name, v] of [['667x375', SE], ['932x430', PRO_MAX]] as const) {
   for (const side of ['plants', 'zombies'] as const) {
     for (const hand of [8, 10]) {
-      for (const bars of [0, 20]) CASES.push([`${name} ${side} hand ${hand} bars ${bars}`, v, side, hand, bars]);
+      for (const bars of [0, 20]) CASES.push([`${name} ${side} hand ${hand} bars ${bars}`, v, side, hand, bars, false]);
     }
   }
 }
+
+/**
+ * Accepted shortfall (spec §6.3, Task 9 fix round 1, controller ruling (c)): two HUDs the game
+ * builds miss the minimums with the camera as built, and are held to these floors instead (the
+ * measured sizes rounded down to 0.1 px, never under 90% of the minimum) until Task 11 merges the
+ * bars and the box is re-tuned:
+ * - a conveyor level: the belt (5 slots, 14 px taller than the tray) and its wave bar (20 px);
+ * - a plant boss level: the wave bar and the boss bar stacked (40 px).
+ */
+const BELT_SLOTS = 5;
+const ACCEPTED = new Map<string, Map<Viewport, { back: [number, number]; front: [number, number] }>>([
+  ['belt + wave bar', new Map([
+    [SE, { back: [36.3, 29.5], front: [40.5, 36.8] }],
+    [PRO_MAX, { back: [44.1, 35.6], front: [49.5, 45.0] }],
+  ])],
+  ['wave bar + boss bar', new Map([
+    [SE, { back: [34.9, 28.8], front: [38.8, 35.6] }],
+    [PRO_MAX, { back: [42.7, 34.9], front: [47.8, 43.8] }],
+  ])],
+]);
+const SHORT: [...Case, string][] = [];
+for (const [name, v] of [['667x375', SE], ['932x430', PRO_MAX]] as const) {
+  for (const side of ['plants', 'zombies'] as const) {
+    SHORT.push([`${name} ${side} belt bars 20`, v, side, BELT_SLOTS, 20, true, 'belt + wave bar']);
+    for (const hand of [8, 10]) SHORT.push([`${name} ${side} hand ${hand} bars 40`, v, side, hand, 40, false, 'wave bar + boss bar']);
+  }
+}
+/** Every HUD above, minimums met or not: the lawn on screen and pickTile hold for all of them. */
+const ALL: Case[] = [...CASES, ...SHORT.map((c): Case => [c[0], c[1], c[2], c[3], c[4], c[5]])];
 
 describe('CameraRig.frameLawn is today\'s shot, byte for byte', () => {
   it.each(Object.entries(BEFORE))('at %s', (size, before) => {
@@ -100,8 +130,8 @@ describe('the phone lawn shot (spec §6.3)', () => {
     expect(forward.x).toBeCloseTo(0, 10);
   });
 
-  it.each(CASES)('%s: every tile meets the minimums', (_name, v, side, hand, bars) => {
-    const { camera } = phoneShot(v, phoneHudFree(v, phoneTrayLayout(hand, v, { side }), bars));
+  it.each(CASES)('%s: every tile meets the minimums', (_name, v, side, hand, bars, belt) => {
+    const { camera } = phoneShot(v, phoneHudFree(v, phoneTrayLayout(hand, v, { side, belt }), bars));
     const min = MIN.get(v)!;
     const back = laneTiles(camera, v, 0);
     const front = laneTiles(camera, v, 4);
@@ -111,8 +141,25 @@ describe('the phone lawn shot (spec §6.3)', () => {
     expect(front[1]).toBeGreaterThanOrEqual(min.front[1]);
   });
 
-  it.each(CASES)('%s: the whole lawn is inside the free rectangle', (_name, v, side, hand, bars) => {
-    const layout = phoneTrayLayout(hand, v, { side });
+  it.each(SHORT)('%s: accepted shortfall, every tile meets the floor for its HUD', (_name, v, side, hand, bars, belt, hud) => {
+    const floor = ACCEPTED.get(hud)?.get(v);
+    const min = MIN.get(v);
+    if (floor === undefined || min === undefined) throw new Error(`no floor for ${hud}`);
+    // A floor is never under 90% of the spec minimum.
+    for (const k of ['back', 'front'] as const) {
+      for (const i of [0, 1] as const) expect(floor[k][i]).toBeGreaterThanOrEqual(0.9 * min[k][i]);
+    }
+    const { camera } = phoneShot(v, phoneHudFree(v, phoneTrayLayout(hand, v, { side, belt }), bars));
+    const back = laneTiles(camera, v, 0);
+    const front = laneTiles(camera, v, 4);
+    expect(back[0]).toBeGreaterThanOrEqual(floor.back[0]);
+    expect(back[1]).toBeGreaterThanOrEqual(floor.back[1]);
+    expect(front[0]).toBeGreaterThanOrEqual(floor.front[0]);
+    expect(front[1]).toBeGreaterThanOrEqual(floor.front[1]);
+  });
+
+  it.each(ALL)('%s: the whole lawn is inside the free rectangle', (_name, v, side, hand, bars, belt) => {
+    const layout = phoneTrayLayout(hand, v, { side, belt });
     const free = phoneHudFree(v, layout, bars);
     const { camera } = phoneShot(v, free);
     for (const x of [0, 10]) {
@@ -126,8 +173,8 @@ describe('the phone lawn shot (spec §6.3)', () => {
     }
   });
 
-  it.each(CASES)('%s: pickTile agrees with the drawn tile at its centre and 1 px inside each corner', (_name, v, side, hand, bars) => {
-    const { camera } = phoneShot(v, phoneHudFree(v, phoneTrayLayout(hand, v, { side }), bars));
+  it.each(ALL)('%s: pickTile agrees with the drawn tile at its centre and 1 px inside each corner', (_name, v, side, hand, bars, belt) => {
+    const { camera } = phoneShot(v, phoneHudFree(v, phoneTrayLayout(hand, v, { side, belt }), bars));
     const ndc = (p: { x: number; y: number }): [number, number] => [p.x / v.width * 2 - 1, 1 - p.y / v.height * 2];
     for (let lane = 0; lane < 5; lane++) {
       for (let col = 0; col < 10; col++) {
@@ -218,8 +265,8 @@ describe('the phone lawn shot (spec §6.3)', () => {
 });
 
 describe('phoneLawnFrontY: the near edge of the lanes as the phone camera frames them', () => {
-  it.each(CASES)('%s: the same y as the shot, and on or above the bar', (_name, v, side, hand, bars) => {
-    const layout = phoneTrayLayout(hand, v, { side });
+  it.each(ALL)('%s: the same y as the shot, and on or above the bar', (_name, v, side, hand, bars, belt) => {
+    const layout = phoneTrayLayout(hand, v, { side, belt });
     const { camera } = phoneShot(v, phoneHudFree(v, layout, bars));
     const y = Math.max(project(camera, v, 0, 5).y, project(camera, v, 10, 5).y);
     expect(phoneLawnFrontY(v, layout, bars)).toBeCloseTo(y, 6);
