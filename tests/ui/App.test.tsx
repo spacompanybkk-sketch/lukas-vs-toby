@@ -9,6 +9,13 @@ import { go, screen } from '../../src/app/store';
 import type { Faction, UnitKey } from '../../src/sim/types';
 import { App, hudOnlySession } from '../../src/ui/App';
 import type { BattleSessionLike, SessionFactory } from '../../src/ui/screens/BattleScreen';
+import { phoneFullscreen } from '../../src/app/fullscreen';
+
+// The real controller, watched: the App must build it on phones only.
+vi.mock('../../src/app/fullscreen', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/app/fullscreen')>();
+  return { ...real, phoneFullscreen: vi.fn(real.phoneFullscreen) };
+});
 
 interface FakeSession extends BattleSessionLike {
   begin: Mock<() => void>;
@@ -346,6 +353,63 @@ describe('App flow', () => {
     await Promise.resolve();
     for (const name of ['pointerup', 'touchend', 'click']) document.dispatchEvent(new Event(name));
     expect(onGesture).toHaveBeenCalledTimes(2);
+  });
+
+  it('never builds the full-screen controller without data-device, and never asks for full screen', () => {
+    vi.mocked(phoneFullscreen).mockClear();
+    const request = vi.fn(() => Promise.resolve());
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: request });
+    try {
+      act(() => render(<App onGesture={() => true} />, root));
+      for (const name of ['pointerup', 'touchend', 'click', 'keydown']) document.dispatchEvent(new Event(name));
+      expect(phoneFullscreen).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      delete (document as unknown as { fullscreenEnabled?: boolean }).fullscreenEnabled;
+      delete (document.documentElement as unknown as { requestFullscreen?: unknown }).requestFullscreen;
+    }
+  });
+
+  it('on a phone asks for full screen on the first activation, beside the sound unlock, once per tap', () => {
+    vi.mocked(phoneFullscreen).mockClear();
+    const request = vi.fn(() => new Promise<void>(() => {}));
+    document.documentElement.dataset.device = 'phone';
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: request });
+    const onGesture = vi.fn(() => true);
+    try {
+      act(() => render(<App onGesture={onGesture} />, root));
+      expect(phoneFullscreen).toHaveBeenCalledTimes(1);
+      expect(request).not.toHaveBeenCalled();
+      for (const name of ['pointerup', 'touchend', 'click']) document.dispatchEvent(new Event(name)); // one tap
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledWith({ navigationUI: 'hide' });
+      expect(onGesture).toHaveBeenCalledTimes(3); // the sound unlock is offered as before
+      act(() => render(null, root));
+      document.dispatchEvent(new Event('click'));
+      expect(request).toHaveBeenCalledTimes(1); // gone with the App
+    } finally {
+      delete document.documentElement.dataset.device;
+      delete (document as unknown as { fullscreenEnabled?: boolean }).fullscreenEnabled;
+      delete (document.documentElement as unknown as { requestFullscreen?: unknown }).requestFullscreen;
+    }
+  });
+
+  it('on a phone asks for full screen even with no onGesture given', () => {
+    const request = vi.fn(() => new Promise<void>(() => {}));
+    document.documentElement.dataset.device = 'phone';
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: request });
+    try {
+      act(() => render(<App />, root));
+      document.dispatchEvent(new Event('click'));
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally {
+      delete document.documentElement.dataset.device;
+      delete (document as unknown as { fullscreenEnabled?: boolean }).fullscreenEnabled;
+      delete (document.documentElement as unknown as { requestFullscreen?: unknown }).requestFullscreen;
+    }
   });
 
   it('stops offering gestures once unmounted', () => {

@@ -5,6 +5,8 @@ import type { Ref } from 'preact';
 import { BattleController } from '../app/BattleController';
 import type { BattleOptions } from '../app/BattleController';
 import { loadSettings, saveSettings } from '../app/settings';
+import { isPhoneDevice } from '../app/device';
+import { browserFullscreenEnv, phoneFullscreen } from '../app/fullscreen';
 import type { Settings } from '../app/settings';
 import { session as players } from '../app/session';
 import { go, screen, startFreePlay, startLevel } from '../app/store';
@@ -142,7 +144,8 @@ const ACTIVATION_EVENTS = ['pointerup', 'touchend', 'click', 'keydown'] as const
  * Touch housekeeping for iPad Safari: an (empty) touchstart listener makes `:active` work, so
  * buttons visibly press; pinch gestures are cancelled so the page never zooms. `onGesture` is
  * offered every activation for as long as the app is mounted: Safari can suspend the audio at any
- * time, and only a gesture may resume it.
+ * time, and only a gesture may resume it. On a phone (only) the same activation also asks for
+ * full screen (Android; `phoneFullscreen` does nothing where the browser cannot).
  */
 function useTouchHousekeeping(onGesture: (() => boolean | Promise<boolean>) | undefined): void {
   const callback = useRef(onGesture);
@@ -153,7 +156,9 @@ function useTouchHousekeeping(onGesture: (() => boolean | Promise<boolean>) | un
     // One tap fires pointerup, touchend and click: while an answer is still on its way, the
     // later events of the same tap are not offered again.
     let waiting = false;
+    const fullscreen = isPhoneDevice() ? phoneFullscreen(browserFullscreenEnv()) : null;
     const gesture = (): void => {
+      fullscreen?.onGesture();
       const cb = callback.current;
       if (waiting || cb === undefined) return;
       let result: boolean | Promise<boolean>;
