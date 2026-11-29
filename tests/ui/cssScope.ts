@@ -104,9 +104,25 @@ export function isPhoneRule(item: CssItem): boolean {
   });
 }
 
-/** The sheet with every phone rule removed, whitespace collapsed (whitespace never changes a pixel). */
+/** The sheet without its comments (each becomes a space); strings, even ones holding a slash-star, are kept. */
+export function withoutComments(css: string): string {
+  let out = '';
+  let i = 0;
+  while (i < css.length) {
+    const next = skip(css, i);
+    if (next === i) { out += css.charAt(i); i += 1; continue; }
+    out += css.startsWith('/*', i) ? ' ' : css.slice(i, next);
+    i = next;
+  }
+  return out;
+}
+
+/**
+ * The sheet with every phone rule removed, comments removed and whitespace collapsed: comments and
+ * whitespace never change a pixel, so a section note may sit anywhere without touching the hash.
+ */
 export function stripPhone(css: string): string {
-  return squash(parseCss(css).filter((it) => !isPhoneRule(it)).map((it) => it.src).join(''));
+  return squash(withoutComments(parseCss(css).filter((it) => !isPhoneRule(it)).map((it) => it.src).join('')));
 }
 
 /** Problems with phone scoping in one sheet: a data-device mention outside a phone rule, or a phone rule before a non-phone one. */

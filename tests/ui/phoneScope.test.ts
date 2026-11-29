@@ -25,11 +25,13 @@ const SHEETS = cssFiles(path.join(ROOT, 'src'))
   .sort((a, b) => (a.path < b.path ? -1 : 1));
 
 /**
- * sha256 of the non-phone CSS, recorded with this same function on the 1c83ae4 sheets minus
- * src/ui/phone.css (the old phone notice's own sheet, loaded only on phones and deleted in Task 2;
- * with it the 1c83ae4 value is 29c32236…). The current tree before any Task 6 edit gave the same.
+ * sha256 of the non-phone CSS (comments and whitespace removed), recorded with this same function on
+ * the 1c83ae4 sheets minus src/ui/phone.css (the old phone notice's own sheet, loaded only on phones
+ * and deleted in Task 2; with it the 1c83ae4 value is eea182bc…). The tree at 66c29f0 gave the same.
+ * Before comments were left out (Task 6 fix round 1) the recorded value was d63c723d…, also equal
+ * between 1c83ae4-minus-phone.css and the tree, so dropping comments hid no CSS change.
  */
-const FROZEN = 'd63c723de770299901e33cc9b4df948583ab2236556150c756356943c04cd3c6';
+const FROZEN = '2013dd339f0b069db6737de9d55944b71c4200024dfede4c62db24ff724a4d46';
 
 describe('the CSS reader', () => {
   it('splits every sheet losslessly', () => {
@@ -62,6 +64,17 @@ describe('the CSS reader', () => {
     expect(nonPhoneHash([...base, { path: 'b.css', css: `${PHONE} .b { color: blue; }` }])).toBe(h);
     expect(nonPhoneHash([{ path: 'a.css', css: '.a { color: blue; }\n' }])).not.toBe(h);
     expect(nonPhoneHash([...base, { path: 'b.css', css: '.b { color: blue; }' }])).not.toBe(h);
+  });
+
+  it('comments never change the hash (they draw nothing), but text in a string that looks like one does', () => {
+    const base = [{ path: 'a.css', css: '/* top */\n.a { color: red; } /* tail */\n' }];
+    const h = nonPhoneHash(base);
+    expect(nonPhoneHash([{ path: 'a.css', css: '/* a new section note */\n.a { /* why */ color: red; }\n' }])).toBe(h);
+    expect(nonPhoneHash([{ path: 'a.css', css: '.a { color: red; }' }])).toBe(h);
+    const str = nonPhoneHash([{ path: 'a.css', css: `.a::before { content: '/* x */'; }` }]);
+    expect(nonPhoneHash([{ path: 'a.css', css: `.a::before { content: '/* y */'; }` }])).not.toBe(str);
+    // A sheet holding only comments once its phone rules are gone adds nothing.
+    expect(nonPhoneHash([...base, { path: 'b.css', css: `/* phone only */\n${PHONE} .b { color: blue; }` }])).toBe(h);
   });
 });
 
