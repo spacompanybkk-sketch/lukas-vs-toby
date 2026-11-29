@@ -216,6 +216,26 @@ describe('the phone lawn shot (spec §6.3)', () => {
     expect(camera.fov).toBe(PHONE_FOV_DEG);
   });
 
+  it('a scene that has taken the camera keeps it: the battle screen closing does not snap it back to the lawn', () => {
+    const v = SE;
+    const free = phoneHudFree(v, phoneTrayLayout(8, v));
+    const aspect = v.width / v.height;
+    const { camera, rig } = phoneShot(v, free);
+    // The map (or the ending) frames its own subject before the battle screen unmounts...
+    rig.frameSubject({ x: [1, 9], y: [0, 2], z: [-3, 1] }, { pitchDeg: 40 });
+    const map = camera.matrixWorld.elements.slice();
+    // ...whose unmount then puts today's lawn back: the map's shot must not move.
+    rig.framePhoneLawn(aspect, null);
+    expect(camera.matrixWorld.elements).toEqual(map);
+    // A phone fit while the map is up changes only the lawn the map returns to.
+    rig.framePhoneLawn(aspect, free);
+    expect(camera.matrixWorld.elements).toEqual(map);
+    rig.frameSubject(null);
+    const fresh = rendererCamera();
+    new CameraRig(fresh).framePhoneLawn(aspect, free);
+    expect(camera.matrixWorld.elements).toEqual(fresh.matrixWorld.elements);
+  });
+
   it('punch, shake, intro and focus return to the phone shot after reset()', () => {
     const v = PRO_MAX;
     const { camera, rig } = phoneShot(v, phoneHudFree(v, phoneTrayLayout(10, v, { side: 'zombies' }), 20));

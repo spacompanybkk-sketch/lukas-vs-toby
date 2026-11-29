@@ -6,6 +6,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { CardVM, HudSignals, LevelHudInfo } from '../../src/app/BattleController';
+import { ADVENTURE } from '../../src/adventure/rewards';
 import { PHONE_HUD_BAR, phoneHudFree, phoneTrayLayout, type Viewport } from '../../src/ui/hud/trayLayout';
 import { DEFAULT_SETTINGS } from '../../src/app/settings';
 import type { Faction, UnitKey } from '../../src/sim/types';
@@ -412,6 +413,18 @@ describe('BattleScreen on a phone: the powers column (mobile Task 8)', () => {
         expect(fitted(s).at(-1)).toEqual(free(bars));
         act(() => render(null, root));
       }
+    });
+
+    it('a conveyor level fits the camera around the belt (5 slots, taller than the tray) and its wave bar', () => {
+      document.documentElement.dataset.device = 'phone';
+      setViewport(667, 375);
+      const view = at(667, 375);
+      const s = withFit();
+      (s.controller as { level?: LevelHudInfo | null }).level = level({ mode: 'conveyor', belt: true, lastWave: 3 });
+      mount(s);
+      const belt = phoneTrayLayout(ADVENTURE.beltSlots, view, { side: 'plants', belt: true });
+      expect(belt.bar.top).toBeLessThan(phoneTrayLayout(ADVENTURE.beltSlots, view, { side: 'plants' }).bar.top);
+      expect(fitted(s).at(-1)).toEqual(phoneHudFree(view, belt, PHONE_HUD_BAR));
     });
 
     it('counts a boss bar passed in (the bosses task slot) too', () => {
