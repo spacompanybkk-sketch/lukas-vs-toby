@@ -258,6 +258,8 @@ The phone shot may differ from the iPad's in three ways, all of which keep the t
 
 The implementer chooses the combination that maximises the smallest tile and records it.
 
+*Amended in Task 9 (ruling):* with the phone HUD as built (strip 55, bar 87–102, powers column 82 px on one side) no pitch or FOV in these bounds reaches the minimums below while the frame box keeps the iPad's 2.4 of height and its z lips (best: about 0.77 of them). The phone frame box is therefore the lawn itself in depth and nearly flat: x [−0.6, 10.6], y [0, 0.8], z [0, 5]. A short unit on the back lane stays below the strip; a tall one reaches up behind it. Chosen: pitch 59°, FOV 29° (`PHONE_PITCH_DEG`, `PHONE_FOV_DEG`, `PHONE_LAWN_BOX` in `CameraRig.ts`), which meet every minimum with about 4% to spare for hands of 8–10, both sides, the boss bar on or off. Cost if wrong: back-lane heads under the strip on a phone; y up to 1.0 still meets them (by about 1%); 1.2 does not.
+
 Measured while planning (`CameraRig` maths, phone HUD of 56 px top and 94 px bottom):
 
 | Screen | Today's framing | Phone framing (pitch 62, crop) |
@@ -278,8 +280,8 @@ Minimum acceptance, unit-tested:
 
 | Target | Phone size | Rule |
 |---|---|---|
-| Cards, hands ≤ 8 at 667, ≤ 10 at 844+ | 64 | kid rule |
-| Cards, hands 9–10 at 667 | 52–58 | gives way, ≥ 44 pt floor |
+| Cards, hands ≤ 8 at 667; ≤ 9 plant / ≤ 10 zombie cards at 844; ≤ 10 at 932 | 64 | kid rule |
+| Cards, hands 9–10 at 667; 10 plant cards at 844 (≈ 62) | 52–64 | gives way, ≥ 44 pt floor |
 | Hero | 64 | kid rule |
 | Spells | 48 | floor + margin (as on iPad, where spells are `SPELL_MIN` 44) |
 | Shovel | = card | |
