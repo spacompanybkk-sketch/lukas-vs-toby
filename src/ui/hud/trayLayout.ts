@@ -245,6 +245,25 @@ export function phoneHudFree(view: Viewport, layout: PhoneTrayLayout, bars = 0):
   };
 }
 
+/**
+ * The phone twin of `lawnFrontY` (spec §6.3): the y (CSS px from the top) of the near edge of
+ * lanes 0–4 as the phone camera frames them around this HUD (`CameraRig.framePhoneLawn` with
+ * `phoneHudFree`), so the tray and the camera agree. Always on or above `layout.bar.top`.
+ */
+export function phoneLawnFrontY(view: Viewport, layout: PhoneTrayLayout, bars = 0): number {
+  const { width, height } = view;
+  if (!(width > 0 && height > 0)) return layout.bar.top;
+  const camera = new PerspectiveCamera();
+  new CameraRig(camera).framePhoneLawn(width / height, phoneHudFree(view, layout, bars));
+  camera.updateMatrixWorld(true);
+  let y = 0;
+  for (const x of [0, 10]) {
+    const p = new Vector3(x, 0, 5).project(camera);
+    y = Math.max(y, (0.5 - p.y * 0.5) * height);
+  }
+  return y;
+}
+
 /** One shared reading of the window (size and gutters) for every bar that lays itself out. */
 let current: Viewport | null = null;
 const listeners = new Set<(v: Viewport) => void>();

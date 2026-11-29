@@ -31,6 +31,22 @@ interface Subject {
   freeX: number;
   freeTop: number;
   freeBottom: number;
+  /**
+   * Phones only: different free room on the left and the right (NDC), for the powers column on
+   * one edge. When either is absent the sides are `freeX` both, by today's symmetric maths.
+   */
+  freeLeft?: number;
+  freeRight?: number;
+  /** Phones only: the field of view (degrees); absent, `FOV_DEG`. */
+  fovDeg?: number;
+}
+
+/** Shares of the screen (0..1) a HUD takes at each edge: what a phone lawn shot keeps clear. */
+export interface ScreenShares {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
 }
 
 /**
@@ -52,6 +68,38 @@ const LAWN: Subject = {
   freeTop: free(0.09),
   freeBottom: free(0.22),
 };
+/**
+ * The phone lawn shot (spec §6.3): steeper and narrower than the iPad's. The frame box is the
+ * lawn itself (z 0–5) with 0.6 either side across, so the bases go partly off screen while the
+ * lawn never does, and 0.8 of height: a short unit on the back lane stays clear of the top strip,
+ * a tall one reaches up behind it. With the iPad's 2.4 of height and its lips, no pitch or field
+ * of view within the spec's bounds (55–65°, 24–30°) reaches §6.3's tile minimums under the phone
+ * HUD. Of those bounds, 59° and 29° give the biggest smallest tile for this box (Task 9 ruling).
+ */
+export const PHONE_PITCH_DEG = 59;
+export const PHONE_FOV_DEG = 29;
+export const PHONE_LAWN_BOX: FrameBox = { x: [-0.6, 10.6], y: [0, 0.8], z: [0, 5] };
+/** A share no HUD edge takes more of, so a broken measurement never leaves no room at all. */
+const PHONE_SHARE_MAX = 0.45;
+const share = (v: number): number => (Number.isFinite(v) ? MathUtils.clamp(v, 0, PHONE_SHARE_MAX) : 0);
+
+/** The phone lawn shot for a HUD taking `hud` of the screen. */
+function phoneSubject(hud: ScreenShares): Subject {
+  const left = free(share(hud.left));
+  const right = free(share(hud.right));
+  return {
+    box: PHONE_LAWN_BOX,
+    pitch: MathUtils.degToRad(PHONE_PITCH_DEG),
+    yaw: 0,
+    freeX: Math.min(left, right),
+    freeTop: free(share(hud.top)),
+    freeBottom: free(share(hud.bottom)),
+    freeLeft: left,
+    freeRight: right,
+    fovDeg: PHONE_FOV_DEG,
+  };
+}
+
 /** The subject framing `box` the way `view` says. */
 function subjectOf(box: FrameBox, view: FrameView): Subject {
   return {
@@ -98,6 +146,8 @@ const VICTORY_DISTANCE = 0.62;
 export class CameraRig {
   private readonly camera: PerspectiveCamera;
 
+  /** The lawn shot: today's, or the phone's once `framePhoneLawn` set it. */
+  private lawn: Subject = LAWN;
   /** What `frameLawn` frames: the lawn, unless `frameSubject` named something else. */
   private subject: Subject = LAWN;
   /** The framed shot every motion starts from and returns to. */
@@ -152,8 +202,22 @@ export class CameraRig {
    * to the lawn. For scenes that show something other than a match, such as the model gallery.
    */
   frameSubject(box: FrameBox | null, view: FrameView = {}): void {
-    this.subject = box ? subjectOf(box, view) : LAWN;
+    this.subject = box ? subjectOf(box, view) : this.lawn;
     this.fitSubject(this.camera.aspect);
+  }
+
+  /**
+   * Phones: the lawn shot from now on is the phone's (`PHONE_PITCH_DEG`, `PHONE_FOV_DEG`,
+   * `PHONE_LAWN_BOX`), fitted into the part of the screen `hud` leaves free, with the powers
+   * column's edge free of it. It lasts through resizes, `reset` and `frameSubject(null)`; `null`
+   * goes back to today's lawn shot. A scene framing another subject keeps it (the lawn it returns
+   * to changes). Every motion layers on top as on the lawn shot.
+   */
+  framePhoneLawn(aspect: number, hud: ScreenShares | null): void {
+    const onLawn = this.subject === this.lawn;
+    this.lawn = hud === null ? LAWN : phoneSubject(hud);
+    if (onLawn) this.subject = this.lawn;
+    this.fitSubject(aspect);
   }
 
   /**
@@ -180,7 +244,7 @@ export class CameraRig {
    */
   private fitSubject(aspect: number): void {
     const camera = this.camera;
-    camera.fov = FOV_DEG;
+    camera.fov = this.subject.fovDeg ?? FOV_DEG;
     camera.aspect = aspect > 0 && Number.isFinite(aspect) ? aspect : 1;
     camera.updateProjectionMatrix();
     this.fit(this.subject, this.home);
@@ -191,8 +255,9 @@ export class CameraRig {
   /** The shot of `subject` for the camera's current aspect, into `out` (nothing else changes). */
   private fit(subject: Subject, out: Orbit): void {
     const camera = this.camera;
-    const { box, pitch, yaw, freeX, freeTop, freeBottom } = subject;
-    const tanY = Math.tan(MathUtils.degToRad(FOV_DEG) / 2);
+    const { box, pitch, yaw, freeX, freeTop, freeBottom, freeLeft, freeRight } = subject;
+    // The camera's own field of view: FOV_DEG, or the phone lawn shot's (`fitSubject` set it).
+    const tanY = Math.tan(MathUtils.degToRad(camera.fov) / 2);
     const tanX = tanY * camera.aspect;
     // Camera axes at this pitch and yaw. With no yaw, right is +X and `up` and `fwd` lie in
     // the YZ plane.
@@ -230,24 +295,30 @@ export class CameraRig {
 
     // Smallest D that leaves some r with every corner between the side margins, and some s
     // with every corner between the top bar and the tray.
+    const sides = freeLeft !== undefined && freeRight !== undefined;
     let distance = 0;
     for (const hi of corners) {
       for (const lo of corners) {
         distance = Math.max(
           distance,
-          (hi.a - lo.a) / (2 * (freeX * tanX)) - (hi.d + lo.d) / 2,
+          sides
+            // A phone: `hi` right of the free part's right edge, `lo` left of its left edge, as up and down.
+            ? (hi.a - lo.a - freeRight * tanX * hi.d - freeLeft * tanX * lo.d) / ((freeLeft + freeRight) * tanX)
+            : (hi.a - lo.a) / (2 * (freeX * tanX)) - (hi.d + lo.d) / 2,
           (hi.b - lo.b - freeTop * tanY * hi.d - freeBottom * tanY * lo.d) / ((freeTop + freeBottom) * tanY),
         );
       }
     }
     // Centre the box in whatever room is left, across and up.
+    const toRight = sides ? freeRight : freeX;
+    const toLeft = sides ? freeLeft : freeX;
     let rMin = -Infinity;
     let rMax = Infinity;
     let sMin = -Infinity;
     let sMax = Infinity;
     for (const c of corners) {
-      rMin = Math.max(rMin, c.a - freeX * tanX * (c.d + distance));
-      rMax = Math.min(rMax, c.a + freeX * tanX * (c.d + distance));
+      rMin = Math.max(rMin, c.a - toRight * tanX * (c.d + distance));
+      rMax = Math.min(rMax, c.a + toLeft * tanX * (c.d + distance));
       sMin = Math.max(sMin, c.b - freeTop * tanY * (c.d + distance));
       sMax = Math.min(sMax, c.b + freeBottom * tanY * (c.d + distance));
     }
