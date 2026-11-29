@@ -2,7 +2,7 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useTrayLayout } from '../../src/ui/hud/trayLayout';
+import { useTrayLayout, useViewport } from '../../src/ui/hud/trayLayout';
 
 /** A stand-in for Safari's visualViewport: an event target whose listeners the test can count. */
 class FakeVisualViewport extends EventTarget {
@@ -39,6 +39,16 @@ function Probe() {
   seen.push(l.rows);
   return <span data-rows={l.rows} data-card={l.card} />;
 }
+
+/**
+ * The window as useViewport reads it. On a phone the bar is always one row (phoneTrayLayout,
+ * mobile Task 8), so the phone listener tests watch the measured size itself, not the rows.
+ */
+function ViewProbe() {
+  const v = useViewport();
+  return <i data-size={`${v.width}x${v.height}`} />;
+}
+const size = (): string | null => root.querySelector('i')?.getAttribute('data-size') ?? null;
 
 beforeEach(() => {
   vv = new FakeVisualViewport();
@@ -119,24 +129,24 @@ describe('useTrayLayout and the window', () => {
 
   it('on a phone re-measures on a visualViewport scroll', () => {
     document.documentElement.dataset.device = 'phone';
-    act(() => render(<Probe />, root));
-    expect(rows()).toBe('2');
+    act(() => render(<ViewProbe />, root));
+    expect(size()).toBe('1024x768');
     act(() => {
       setSizeSilently(1180, 746);
       vv.dispatchEvent(new Event('scroll'));
     });
-    expect(rows()).toBe('1');
+    expect(size()).toBe('1180x746');
   });
 
   it('on a phone re-measures when full screen is entered or left', () => {
     document.documentElement.dataset.device = 'phone';
-    act(() => render(<Probe />, root));
-    expect(rows()).toBe('2');
+    act(() => render(<ViewProbe />, root));
+    expect(size()).toBe('1024x768');
     act(() => {
       setSizeSilently(1180, 746);
       document.dispatchEvent(new Event('fullscreenchange'));
     });
-    expect(rows()).toBe('1');
+    expect(size()).toBe('1180x746');
   });
 
   it('on a phone adds scroll and fullscreenchange once for any number of users and removes them with the last', () => {
