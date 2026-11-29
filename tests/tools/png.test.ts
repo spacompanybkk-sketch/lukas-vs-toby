@@ -145,6 +145,22 @@ describe('png', () => {
     deep.writeUInt32BE(crc32(deep.subarray(12, 29)) >>> 0, 29);
     expect(() => decodePng(deep)).toThrow(/bit depth/i);
   });
+
+  it('throws when the IEND chunk is missing (a file cut after its last IDAT)', () => {
+    const png = encodePng(2, 2, noise(16, 3));
+    const cut = png.subarray(0, png.length - 12); // drop the 12-byte IEND chunk
+    expect(() => decodePng(cut)).toThrow(/IEND/);
+  });
+
+  it('throws on a zero width or height in the IHDR', () => {
+    for (const [w, h] of [[0, 1], [1, 0]] as const) {
+      const png = handPng(1, 1, 6, [0, 1, 2, 3, 4]);
+      png.writeUInt32BE(w, 16);
+      png.writeUInt32BE(h, 20);
+      png.writeUInt32BE(crc32(png.subarray(12, 29)) >>> 0, 29);
+      expect(() => decodePng(png)).toThrow(/size/i);
+    }
+  });
 });
 
 describe('shotdiff', () => {

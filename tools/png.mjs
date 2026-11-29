@@ -92,6 +92,7 @@ export function decodePng(buf) {
     if (type === 'IHDR') {
       width = data.readUInt32BE(0);
       height = data.readUInt32BE(4);
+      if (width === 0 || height === 0) throw new Error(`png: bad size ${width}x${height} in IHDR`);
       const depth = data[8];
       colorType = data[9];
       if (depth !== 8) throw new Error(`png: unsupported bit depth ${depth} (only 8)`);
@@ -107,6 +108,7 @@ export function decodePng(buf) {
   }
   if (colorType === -1) throw new Error('png: no IHDR chunk');
   if (idat.length === 0) throw new Error('png: no IDAT chunk');
+  if (!sawEnd) throw new Error('png: no IEND chunk (file is truncated)');
 
   const bpp = colorType === 6 ? 4 : 3;
   const stride = width * bpp;
