@@ -162,11 +162,18 @@ describe('phoneFullscreen', () => {
     expect(requests()).toBe(2);
   });
 
-  it('does nothing where <html> has no requestFullscreen (iPhone)', () => {
+  it('does nothing where <html> has no requestFullscreen (iPhone)', async () => {
+    const real = doc.documentElement.requestFullscreen;
     delete doc.documentElement.requestFullscreen;
     const fs = phoneFullscreen(env());
     expect(() => fs.onGesture()).not.toThrow();
+    // Let any queued callback run: without the guard the lock would be tried a tick later.
+    await flush();
     expect(lock).not.toHaveBeenCalled();
+    // Nothing was left pending: once the browser can ask, the next tap does.
+    doc.documentElement.requestFullscreen = real;
+    fs.onGesture();
+    expect(requests()).toBe(1);
   });
 
   it('does nothing when full screen is not enabled', () => {
