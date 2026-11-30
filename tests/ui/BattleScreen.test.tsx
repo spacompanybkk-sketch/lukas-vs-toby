@@ -5,7 +5,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import type { CardVM, HudSignals, LevelHudInfo } from '../../src/app/BattleController';
+import type { CardVM, EndlessSignals, HudSignals, LevelHudInfo } from '../../src/app/BattleController';
 import { ADVENTURE } from '../../src/adventure/rewards';
 import { PHONE_HUD_BAR, phoneHudFree, phoneTrayLayout, type Viewport } from '../../src/ui/hud/trayLayout';
 import { DEFAULT_SETTINGS } from '../../src/app/settings';
@@ -393,7 +393,7 @@ describe('BattleScreen on a phone: the powers column (mobile Task 8)', () => {
       expect(fitted(s).at(-1)).toEqual(phoneHudFree(at(932, 430), phoneTrayLayout(10, at(932, 430))));
     });
 
-    it('counts the level goal bar and the boss bar under the strip, 20 px each', () => {
+    it('counts the bar row under the strip: 20 px for a goal bar, a boss bar or both (side by side on phones, Task 11)', () => {
       document.documentElement.dataset.device = 'phone';
       setViewport(667, 375);
       const view = at(667, 375);
@@ -403,7 +403,7 @@ describe('BattleScreen on a phone: the powers column (mobile Task 8)', () => {
         [level({ goalSeconds: 90 }), PHONE_HUD_BAR],
         [level({ lastWave: 3 }), PHONE_HUD_BAR],
         [level({ mode: 'boss' }), PHONE_HUD_BAR],
-        [level({ mode: 'boss', lastWave: 2 }), 2 * PHONE_HUD_BAR],
+        [level({ mode: 'boss', lastWave: 2 }), PHONE_HUD_BAR],
       ];
       expect(PHONE_HUD_BAR).toBe(20);
       for (const [info, bars] of cases) {
@@ -414,6 +414,20 @@ describe('BattleScreen on a phone: the powers column (mobile Task 8)', () => {
         act(() => render(null, root));
       }
     });
+
+    for (const mode of ['survive', 'breakthrough'] as const) {
+      it(`a Free Play ${mode} run counts its flag counter's row under the strip (Task 11)`, () => {
+        document.documentElement.dataset.device = 'phone';
+        setViewport(667, 375);
+        const view = at(667, 375);
+        const s = withFit();
+        (s.controller as { endless?: EndlessSignals | null }).endless = {
+          mode, cards: ['peashooter'], wave: signal(3), nextWave: signal(6), clock: signal(80), banner: signal(null), bonus: signal(0), quit: signal(false),
+        };
+        mount(s);
+        expect(fitted(s).at(-1)).toEqual(phoneHudFree(view, phoneTrayLayout(2, view), PHONE_HUD_BAR));
+      });
+    }
 
     it('a conveyor level fits the camera around the belt (5 slots, taller than the tray) and its wave bar', () => {
       document.documentElement.dataset.device = 'phone';

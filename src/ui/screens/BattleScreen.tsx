@@ -461,9 +461,9 @@ const barCount = (ctl: Controller): number => (ctl.level?.belt === true ? ADVENT
 /**
  * Phones only (spec §6.3): hands the session the share of the screen this HUD takes (the strip and
  * the bars under it, the bottom bar, the powers column), so the lawn shot is fitted around it, and
- * again whenever the window, the hand or the bars change; null when the screen goes. The bars are
- * a level's goal bar and the boss bar, counted for the whole battle (not dropped at the result, so
- * the victory shot does not jump). Draws nothing.
+ * again whenever the window, the hand or the bars change; null when the screen goes. The bar row
+ * (a level's goal bar and the boss bar side by side, or Free Play's flag counter) is counted for the
+ * whole battle (not dropped at the result, so the victory shot does not jump). Draws nothing.
  */
 function PhoneCameraFit({ session, bossBar }: { session: BattleSessionLike; bossBar: boolean }) {
   const ctl = session.controller;
@@ -472,7 +472,10 @@ function PhoneCameraFit({ session, bossBar }: { session: BattleSessionLike; boss
   const view = useViewport();
   const info = ctl.level ?? null;
   const goalBar = info !== null && (info.goalSeconds !== null || info.lastWave > 0);
-  const bars = PHONE_HUD_BAR * ((goalBar ? 1 : 0) + (bossBar || info?.mode === 'boss' ? 1 : 0));
+  // One row under the strip (mobile Task 11): a level's goal bar and the boss bar sit side by side
+  // in it, and a Free Play run's flag counter has it to itself.
+  const row = goalBar || bossBar || info?.mode === 'boss' || ctl.endless != null;
+  const bars = row ? PHONE_HUD_BAR : 0;
   useEffect(() => {
     if (isPhoneLayout(layout)) session.fitPhoneHud?.(phoneHudFree(view, layout, bars));
   }, [session, view, layout, bars]);

@@ -63,16 +63,21 @@ for (const [name, v] of [['667x375', SE], ['932x430', PRO_MAX]] as const) {
     for (const hand of [8, 10]) {
       for (const bars of [0, 20]) CASES.push([`${name} ${side} hand ${hand} bars ${bars}`, v, side, hand, bars, false]);
     }
+    // A boss level as the phone HUD builds it since Task 11: its wave bar and boss bar side by side
+    // in one 20 px row (p1-8 deals 5 cards; later boss levels up to 10).
+    for (const hand of [5, 6, 7, 9]) CASES.push([`${name} ${side} boss level hand ${hand} bars 20 (one row)`, v, side, hand, 20, false]);
   }
 }
 
 /**
- * Accepted shortfall (spec §6.3, Task 9 fix round 1, controller ruling (c)): two HUDs the game
- * builds miss the minimums with the camera as built, and are held to these floors instead (the
- * measured sizes rounded down to 0.1 px, never under 90% of the minimum) until Task 11 merges the
- * bars and the box is re-tuned:
- * - a conveyor level: the belt (5 slots, 14 px taller than the tray) and its wave bar (20 px);
- * - a plant boss level: the wave bar and the boss bar stacked (40 px).
+ * Accepted shortfall (spec §6.3, Task 9 fix round 1, controller ruling (c)): HUDs that miss the
+ * minimums with the camera as built, held to these floors instead (the measured sizes rounded
+ * down to 0.1 px, never under 90% of the minimum):
+ * - a conveyor level: the belt (5 slots, 14 px taller than the tray) and its wave bar (20 px).
+ *   Still built; accepted (Michal's option (c)).
+ * - the wave bar and the boss bar stacked (40 px). Since Task 11 a phone boss level puts them side
+ *   by side in one 20 px row (full minimums, CASES above); the stack is kept as a floor only, so a
+ *   HUD that stacks them again is still held to it.
  */
 const BELT_SLOTS = 5;
 const ACCEPTED = new Map<string, Map<Viewport, { back: [number, number]; front: [number, number] }>>([
