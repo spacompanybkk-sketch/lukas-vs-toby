@@ -39,19 +39,27 @@ const gutterTop = (page: Page): Promise<number> => page.evaluate(() => {
 
 /** The visible box of each selector that matches (null where none is visible). */
 function boxes(page: Page, selectors: string[]): Promise<Record<string, Box | null>> {
-  return page.evaluate((sels) => {
+  return page.evaluate(async (sels) => {
     const out: Record<string, Box | null> = {};
     for (const s of sels) {
       const el = [...document.querySelectorAll<HTMLElement>(s)].find((e) => e.getBoundingClientRect().width > 0);
       if (!el) { out[s] = null; continue; }
-      // The resting box: a moment's bump (the energy's scale pop) is not where the piece sits.
-      const anims = el.getAnimations();
-      for (const a of anims) a.pause();
+      // The resting box: a moment's bump (the energy's scale pop, 240 ms) is not where the piece
+      // sits, so its own finite animations are left to end first. Nothing is paused or played
+      // again: pausing, then `animation: none` (which cancels a CSS animation) and `play()` used to
+      // revive the cancelled bump as a script animation that `animation: none` no longer removes,
+      // and the next read caught it mid-step (Task 15 review, item 7).
+      const finite = el.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+      await Promise.race([
+        Promise.all(finite.map((a) => a.finished.catch(() => undefined))),
+        new Promise((resolve) => setTimeout(resolve, 5_000)),
+      ]);
+      // Whatever still runs (an endless one) is taken off for the read only.
+      const still = el.getAnimations().length > 0;
       const was = el.style.animation;
-      el.style.animation = 'none';
+      if (still) el.style.animation = 'none';
       const r = el.getBoundingClientRect();
-      el.style.animation = was;
-      for (const a of anims) a.play();
+      if (still) el.style.animation = was;
       out[s] = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
     }
     return out;
