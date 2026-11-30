@@ -352,3 +352,14 @@
   height: 16px;
   bottom: -3px;
 }
+:root[data-device='phone'] .hud-belt__track {
+  /* The phone belt is 4 px shorter than the iPad's: a 14 px rubber, the cards 8 px up on it
+   * (BELT_EXTRA 10 in trayLayout.ts), so the powers column fits under the strip (Task 11). */
+  height: calc(var(--card-h) + var(--px-lip) + 10px);
+}
+:root[data-device='phone'] .hud-belt__rubber {
+  height: 14px;
+}
+:root[data-device='phone'] .belt-card {
+  bottom: 8px;
+}

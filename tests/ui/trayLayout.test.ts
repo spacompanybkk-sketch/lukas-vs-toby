@@ -128,12 +128,28 @@ describe('phoneTrayLayout (mobile Task 8, spec §6.2)', () => {
             // Never over the tray (nor a raised card's outline above it).
             expect(l.column.bottom, at).toBeLessThanOrEqual(l.bar.top);
             expect(l.bar.top + l.bar.height, at).toBe(v.height - v.gutterBottom - 3);
-            // The bar is the tray (padding, card, lip) or the belt (14 px more for the rubber).
-            expect(l.bar.height, at).toBeCloseTo(24 + l.card + 5 + (belt ? 14 : 0), 5);
-            // Centred between the strip and the tray (within a pixel of rounding).
-            const above = l.column.top - stripBottom(v);
+            // The bar is the tray (padding, card, lip) or the belt (10 px more for the phone rubber, Task 11).
+            expect(l.bar.height, at).toBeCloseTo(24 + l.card + 5 + (belt ? 10 : 0), 5);
+            // Centred between the strip (and a picked power's 6 px outline under it, Task 11) and the tray (within a pixel of rounding).
+            const above = l.column.top - (stripBottom(v) + 6);
             const below = l.bar.top - l.column.bottom;
             expect(Math.abs(above - (below - l.barClear)), at).toBeLessThanOrEqual(2);
+          }
+        }
+      }
+    });
+  }
+
+  // Task 11 review M1: a picked hero steps sideways with its outline 6 px out (px-line 3 + offset 3,
+  // hud.css), so the column's top sits that far under the strip at every hand, side and bar.
+  for (const [name, v] of SIZES_P) {
+    it(`${name}: a picked hero's outline (6 px) stays under the strip for every hand 1–10, both sides, tray or belt`, () => {
+      for (const side of ['plants', 'zombies'] as const) {
+        for (const belt of [false, true]) {
+          for (let n = 1; n <= 10; n++) {
+            const l = phoneTrayLayout(n, v, { side, belt });
+            expect(l.column.top - 6, `${side} belt=${belt} n=${n}`).toBeGreaterThanOrEqual(stripBottom(v));
+            expect(l.column.bottom, `${side} belt=${belt} n=${n}`).toBeLessThanOrEqual(l.bar.top - l.barClear);
           }
         }
       }

@@ -352,17 +352,38 @@ for (const size of [SE, MID, PRO_MAX]) {
       await expect(hero).toHaveAttribute('aria-pressed', 'true');
       await expect(hero).toHaveClass(/is-selected/);
       expect(await page.evaluate(() => (window.__lvt as any).session.controller.hud.heroSelected.value)).toBe(true);
-      await frames(page, 6);
-      // The drawn extent: the lifted box (transform included) and its outline, offset and width.
+      // Measured at rest: Chromium holds :active a moment after a tap (the pressed transform), and
+      // the step is a stepped transition. Wait until the hero is not :active, nothing on it runs,
+      // and its transform has held still over a few frames.
+      const settled = (): Promise<string | null> => hero.evaluate((el) => {
+        if (el.matches(':active')) return null;
+        if (el.getAnimations().some((a) => a.playState === 'running')) return null;
+        return getComputedStyle(el).transform;
+      });
+      let last: string | null = null;
+      await expect.poll(async () => {
+        const now = await settled();
+        await frames(page, 3);
+        const again = await settled();
+        const steady = now !== null && now === again && now === last;
+        last = again;
+        return steady;
+      }, { intervals: [50], timeout: 5_000 }).toBe(true);
+      // The drawn extent: the stepped box (transform included) and its outline, offset and width.
       const drawn = await hero.evaluate((el) => {
         const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el);
         const out = cs.outlineStyle === 'none' ? 0 : parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
-        return { left: r.left - out, top: r.top - out, right: r.right + out, bottom: r.bottom + out, out };
+        const m = new DOMMatrixReadOnly(cs.transform === 'none' ? undefined : cs.transform);
+        return { left: r.left - out, top: r.top - out, right: r.right + out, bottom: r.bottom + out, out, tx: m.m41, ty: m.m42 };
       });
       expect(drawn.out, 'a picked hero is outlined').toBeGreaterThan(0);
       const gt = await gutterTop(page);
       expect(drawn.top, 'the outline under the strip and its lip').toBeGreaterThanOrEqual(gt + HUD_H + LIP - EPS);
+      // At rest the picked hero steps out sideways, towards the lawn: no lift at all.
+      expect(drawn.ty, 'the picked hero is not lifted').toBe(0);
+      if (side === 'plants') expect(drawn.tx, 'the plants\' hero steps right, onto the lawn side').toBeGreaterThan(0);
+      else expect(drawn.tx, 'the zombies\' hero steps left, onto the lawn side').toBeLessThan(0);
       const strip = await boxes(page, STRIP);
       for (const s of STRIP) {
         const b = strip[s];

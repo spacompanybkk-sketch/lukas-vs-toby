@@ -183,14 +183,22 @@ const PHONE_COLUMN_GAP = 8;
 const PHONE_SPELLS = 2;
 /** The tray's padding on every side: bevel + 8. */
 const PHONE_PAD = 4 + 8;
-/** The belt's track is this much taller than a card and its lip (room for the rubber). */
-const BELT_EXTRA = 14;
+/**
+ * The phone belt's track is this much taller than a card and its lip, for the rubber (level.css
+ * phone block: a 14 px rubber, the cards standing 8 px up on it; the iPad's is 14 and 18 / 12).
+ */
+const BELT_EXTRA = 10;
 /** The top strip: the phone `--hud-h` and its lip. */
 const PHONE_HUD_H = 44;
 /** The phone `--gutter-top` with no safe area. */
 const PHONE_GUTTER_TOP = 6;
 /** Kept clear between the column and the bar, and between the column and the lawn beside it. */
 const PHONE_CLEAR = 8;
+/**
+ * How far a picked hero's or spell's outline reaches past its box (hud.css phone block: outline
+ * --px-line 3 at an offset of 3): the column keeps that far under the strip (Task 11 review M1).
+ */
+const PHONE_PICK = 6;
 /**
  * A bar under the phone strip (a level's clock or wave bar, the boss bar): spec §6.2 caps each at
  * 20 px, and the camera's free top counts them at that (`phoneHudFree`'s `bars`).
@@ -214,11 +222,14 @@ export function phoneTrayLayout(count: number, view: Viewport, options: PhoneTra
 
   const barHeight = PHONE_PAD * 2 + card + LIP + (options.belt === true ? BELT_EXTRA : 0);
   const barTop = view.height - view.gutterBottom - BOTTOM_LINE - barHeight;
-  // A raised card's outline may poke above the bar's top edge.
-  const poke = Math.max(0, LIFT[1] * card + OUTLINE - PHONE_PAD);
+  // A raised card's outline may poke above the tray's top edge. A raised belt card stays inside the
+  // belt: it stands 7 px down in the track, under the padding, and rises 10% of a card plus its
+  // 7 px outline (at most 13.4 px for a 64 card).
+  const poke = options.belt === true ? 0 : Math.max(0, LIFT[1] * card + OUTLINE - PHONE_PAD);
   const barClear = PHONE_CLEAR + poke;
   const columnH = PHONE_HERO + LIP + PHONE_SPELLS * (PHONE_COLUMN_GAP + PHONE_SPELL + LIP);
-  const strip = phoneStripBottom(view);
+  // The band starts a picked power's outline under the strip.
+  const strip = phoneStripBottom(view) + PHONE_PICK;
   // Centred in the band between the strip and the bar. A band too short for it (never at the
   // sizes of spec §6.2) keeps the column off the bar, where the cards are, rather than the strip.
   const top = Math.min(Math.max(strip, Math.floor((strip + barTop - barClear - columnH) / 2)), barTop - barClear - columnH);

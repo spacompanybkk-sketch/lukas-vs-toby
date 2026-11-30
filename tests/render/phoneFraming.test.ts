@@ -82,8 +82,9 @@ for (const [name, v] of [['667x375', SE], ['932x430', PRO_MAX]] as const) {
 const BELT_SLOTS = 5;
 const ACCEPTED = new Map<string, Map<Viewport, { back: [number, number]; front: [number, number] }>>([
   ['belt + wave bar', new Map([
-    [SE, { back: [36.3, 29.5], front: [40.5, 36.8] }],
-    [PRO_MAX, { back: [44.1, 35.6], front: [49.5, 45.0] }],
+    // Raised in Task 11 fix round 1 (the phone belt 4 px shorter): was 36.3×29.5 / 40.5×36.8 and 44.1×35.6 / 49.5×45.0.
+    [SE, { back: [37.0, 30.1], front: [41.4, 37.7] }],
+    [PRO_MAX, { back: [44.8, 36.2], front: [50.4, 45.9] }],
   ])],
   ['wave bar + boss bar', new Map([
     [SE, { back: [34.9, 28.8], front: [38.8, 35.6] }],
