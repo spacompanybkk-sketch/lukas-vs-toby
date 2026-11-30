@@ -137,3 +137,26 @@ export const NEXT_ARROW: PixelArt = art(outlined([
   '....y....',
   '.........',
 ]));
+
+/**
+ * The Title's way back to the guide (an iPhone tab only): "full screen", four white corners
+ * pointing out of a small game screen (sky over grass).
+ */
+export const FULL_SCREEN: PixelArt = art(outlined([
+  '................',
+  '.wwww......wwww.',
+  '.www........www.',
+  '.ww.w......w.ww.',
+  '.w...w....w...w.',
+  '................',
+  '................',
+  '......kkkk......',
+  '......gggg......',
+  '................',
+  '................',
+  '.w...w....w...w.',
+  '.ww.w......w.ww.',
+  '.www........www.',
+  '.wwww......wwww.',
+  '................',
+]));

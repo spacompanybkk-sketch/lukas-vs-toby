@@ -5,7 +5,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InstallGuide, needsInstallGuide } from '../../src/ui/InstallGuide';
 import type { InstallEnv } from '../../src/ui/InstallGuide';
-import { ADD_HOME, DIGITS, HOME_GRID, KEY_CARD, SHARE } from '../../src/ui/installPictures';
+import { ADD_HOME, DIGITS, FULL_SCREEN, HOME_GRID, KEY_CARD, SHARE } from '../../src/ui/installPictures';
 import { setUiSound } from '../../src/ui/uiSound';
 import type { PixelArt } from '../../src/ui/hud/PixelIcon';
 
@@ -68,7 +68,7 @@ describe('needsInstallGuide (who sees the guide)', () => {
 });
 
 describe('the pictures', () => {
-  const all = { SHARE, ADD_HOME, HOME_GRID, KEY_CARD, ONE: DIGITS[0], TWO: DIGITS[1], THREE: DIGITS[2] };
+  const all = { SHARE, ADD_HOME, HOME_GRID, KEY_CARD, FULL_SCREEN, ONE: DIGITS[0], TWO: DIGITS[1], THREE: DIGITS[2] };
   for (const [name, art] of Object.entries(all) as [string, PixelArt][]) {
     it(`${name} is a rectangular grid whose every pixel has a colour`, () => {
       const w = art.rows[0]?.length ?? 0;

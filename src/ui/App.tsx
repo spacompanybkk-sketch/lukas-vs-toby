@@ -199,7 +199,9 @@ export function App({ createSession: given, portraits, boys, onSettingsChange, o
   useTouchHousekeeping(onGesture);
   // iPhone browser tab only (phones only; nothing is read without data-device): the install guide
   // stands in for the Title until ▶, or until the page moves on from the Title by itself.
-  const [installGuide, setInstallGuide] = useState(installGuideAtLoad);
+  // Read once: the Title's full-screen button opens the guide again on such a page only.
+  const [installable] = useState(installGuideAtLoad);
+  const [installGuide, setInstallGuide] = useState(installable);
   useEffect(() => {
     if (installGuide && s.name !== 'title') setInstallGuide(false);
   }, [installGuide, s.name]);
@@ -231,7 +233,10 @@ export function App({ createSession: given, portraits, boys, onSettingsChange, o
     case 'title':
       body = installGuide
         ? <InstallGuide onPlay={() => setInstallGuide(false)} />
-        : <Title onSettings={() => setSettingsOpen(true)} canRejoin={versus?.canRejoin} onRejoin={() => versus?.rejoin()} />;
+        : <Title
+            onSettings={() => setSettingsOpen(true)} canRejoin={versus?.canRejoin} onRejoin={() => versus?.rejoin()}
+            onFullScreen={installable ? () => setInstallGuide(true) : undefined}
+          />;
       break;
     case 'players':
       body = <Players portraits={portraits} login={s.login} />;

@@ -516,6 +516,64 @@ describe('App flow', () => {
       });
     });
 
+    it('after ▶, the Title in an iPhone tab has a picture-only full-screen button that opens the guide again', () => {
+      asIphone(() => {
+        const onSound = vi.fn();
+        act(() => render(<App onSound={onSound} />, root));
+        tap('[data-action="play-here"]');
+        const button = need('[data-screen="title"] [data-action="full-screen"]');
+        // A picture, not a word: no text at all, a label for grown-ups' screen readers only.
+        expect(button.textContent).toBe('');
+        expect(button.getAttribute('aria-label')).toBeTruthy();
+        expect(button.querySelector('svg')).not.toBeNull();
+        expect(button.classList.contains('title__full')).toBe(true);
+        onSound.mockClear();
+        tap('[data-action="full-screen"]');
+        expect(onSound).toHaveBeenCalledWith('click');
+        expect(q('[data-screen="install"]')).not.toBeNull();
+        expect(q('[data-screen="title"]')).toBeNull();
+        // ▶ still plays on, back to the Title with the button.
+        tap('[data-action="play-here"]');
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"] [data-action="full-screen"]')).not.toBeNull();
+      });
+    });
+
+    it('an iPhone launched from the Home Screen has no full-screen button on the Title', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="title"]')).not.toBeNull();
+        expect(q('[data-action="full-screen"]')).toBeNull();
+      }, { standalone: true });
+    });
+
+    it('no full-screen button without data-device, even with an iPhone UA', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="title"]')).not.toBeNull();
+        expect(q('[data-action="full-screen"]')).toBeNull();
+      }, { phone: false });
+    });
+
+    it('no full-screen button on an Android phone (its first tap goes full screen), an iPad or a desktop', () => {
+      const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+      const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+      for (const [ua, platform, phone] of [[ANDROID, 'Linux armv81', true], [IPAD, 'MacIntel', false], [undefined, undefined, false]] as const) {
+        if (phone) document.documentElement.dataset.device = 'phone';
+        if (ua !== undefined) Object.defineProperty(navigator, 'userAgent', { configurable: true, value: ua });
+        if (platform !== undefined) Object.defineProperty(navigator, 'platform', { configurable: true, value: platform });
+        try {
+          act(() => render(<App />, root));
+          expect(q('[data-screen="title"]'), String(ua)).not.toBeNull();
+          expect(q('[data-action="full-screen"]'), String(ua)).toBeNull();
+          act(() => render(null, root));
+        } finally {
+          delete document.documentElement.dataset.device;
+          for (const k of ['userAgent', 'platform']) delete (navigator as unknown as Record<string, unknown>)[k];
+        }
+      }
+    });
+
     it('the turn-your-phone picture still covers the guide in portrait', () => {
       asIphone(() => {
         setViewport(375, 667);
