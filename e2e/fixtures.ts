@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test as base } from '@playwright/test';
 import type { LaunchOptions, Page } from '@playwright/test';
 import { GL_ARGS_FILE } from './global-setup';
+import { isPhoneProject, phoneInit } from './phone/init';
 
 /** What went wrong on a page: console errors, uncaught exceptions, and WebGL context warnings. */
 export interface Problems { errors: string[]; contextWarnings: string[] }
@@ -67,9 +68,14 @@ export function expectClean(problems: Problems): void {
  * Every test gets a page that records console errors and page errors, and the test fails at the
  * end if there was any. The browser starts with the GL arguments the global setup found working.
  */
-export const test = base.extend<{ problems: Problems }, { launchOptions: LaunchOptions }>({
+export const test = base.extend<{ problems: Problems; phoneDevice: void }, { launchOptions: LaunchOptions }>({
   launchOptions: [
-    async ({ launchOptions }: { launchOptions: LaunchOptions }, use: (options: LaunchOptions) => Promise<void>) => {
+    async (
+      { launchOptions, browserName }: { launchOptions: LaunchOptions; browserName: string },
+      use: (options: LaunchOptions) => Promise<void>,
+    ) => {
+      // The GL arguments are Chromium switches: WebKit (the phone-webkit project) starts with none.
+      if (browserName !== 'chromium') return use(launchOptions);
       await use({ ...launchOptions, args: [...(launchOptions.args ?? []), ...glArgs()] });
     },
     { scope: 'worker' },
@@ -79,6 +85,15 @@ export const test = base.extend<{ problems: Problems }, { launchOptions: LaunchO
       const problems = await watchPage(page);
       await use(problems);
       expectClean(problems);
+    },
+    { auto: true },
+  ],
+  // The phone projects only (phone-chromium, phone-webkit): the page answers as a phone does (see
+  // e2e/phone/init.ts). The ipad and desktop pages get nothing new.
+  phoneDevice: [
+    async ({ page, browserName }, use, info) => {
+      if (isPhoneProject(info.project.name)) await page.addInitScript(phoneInit, { webkit: browserName === 'webkit' });
+      await use();
     },
     { auto: true },
   ],
