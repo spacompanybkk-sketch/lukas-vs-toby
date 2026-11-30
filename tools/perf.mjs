@@ -72,7 +72,7 @@ import { availableParallelism, loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { phoneContextOptions, preparePhonePage } from './phone-context.mjs';
+import { phoneContextOptions, phonePageProblem, preparePhonePage } from './phone-context.mjs';
 
 const ROOT = realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const PORT = Number(process.env.LVT_PERF_PORT) || 5315;
@@ -789,7 +789,12 @@ async function main() {
         const stats = await measure(page, WARM_UP_MS, INTERVALS, FINISH_FRAMES, pinScale);
         // What the page drew with: its device class and the renderer's own quality (not what was asked for).
         const device = await page.evaluate(() => ({ device: document.documentElement.dataset.device ?? null, quality: window.__lvt.renderer.quality ?? null }));
-        if (PHONE && (device.device !== 'phone' || device.quality !== 'low')) throw new Error(`not a phone on Low: ${JSON.stringify(device)}`);
+        if (PHONE) {
+          // The scaler's own floor (a TS-private field, read at run time): 0.5 on a phone page.
+          const minTenths = await page.evaluate(() => window.__lvt.renderer.scaler?.minTenths ?? null);
+          const problem = phonePageProblem({ ...device, minTenths });
+          if (problem) throw new Error(problem);
+        }
         stats.contents = stats.contents ?? setup;
         const renderer = await page.evaluate(() => {
           const gl = document.createElement('canvas').getContext('webgl2');

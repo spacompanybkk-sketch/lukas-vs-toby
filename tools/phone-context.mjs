@@ -63,3 +63,19 @@ export async function preparePhonePage(page, { iphone = false, insets = null } =
   await page.addInitScript(phoneInit, { webkit: iphone });
   if (insets) await page.addInitScript(insetsInit, insets);
 }
+
+/** The render-scale floor a phone page draws with, in tenths (src/render/Renderer.ts PHONE_MIN_TENTHS, 0.5). */
+export const PHONE_FLOOR_TENTHS = 5;
+
+/**
+ * The phone perf guard (spec Ruling 19): what a `perf.mjs --phone` page must have drawn with, read
+ * from the page itself: the phone class, Low, and the 0.5 render-scale floor (`minTenths` of the
+ * renderer's scaler). A page built without `{ phone: true }` keeps the 0.6 floor and would measure
+ * a cheaper picture than a phone draws. Returns what is wrong, or null.
+ */
+export function phonePageProblem({ device, quality, minTenths }) {
+  if (device !== 'phone' || quality !== 'low' || minTenths !== PHONE_FLOOR_TENTHS) {
+    return `not a phone on Low with the ${PHONE_FLOOR_TENTHS / 10} floor: ${JSON.stringify({ device, quality, minTenths })}`;
+  }
+  return null;
+}

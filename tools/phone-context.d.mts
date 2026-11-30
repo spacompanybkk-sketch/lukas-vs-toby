@@ -24,3 +24,5 @@ export function preparePhonePage(
   page: { addInitScript: (fn: (arg: never) => void, arg: unknown) => Promise<void> },
   options?: { iphone?: boolean; insets?: Insets | null },
 ): Promise<void>;
+export const PHONE_FLOOR_TENTHS: number;
+export function phonePageProblem(page: { device: string | null; quality: string | null; minTenths: number | null }): string | null;

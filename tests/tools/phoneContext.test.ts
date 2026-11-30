@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { PHONE_SIZES, IPHONE_UA, PHONE_UA, insetsInit, phoneContextOptions, preparePhonePage, shotPageOptions } from '../../tools/phone-context.mjs';
+import { PHONE_MIN_TENTHS } from '../../src/render/Renderer';
+import {
+  PHONE_FLOOR_TENTHS, PHONE_SIZES, IPHONE_UA, PHONE_UA, insetsInit, phoneContextOptions, phonePageProblem, preparePhonePage, shotPageOptions,
+} from '../../tools/phone-context.mjs';
 
 // The phone a tool's page plays on (tools/phone-context.mjs, plan Task 16): shots.mjs scenarios with
 // `device: 'phone'` and perf.mjs --phone. Every other scenario keeps exactly the page it had.
@@ -66,5 +69,25 @@ describe('insetsInit and preparePhonePage', () => {
     calls.length = 0;
     await preparePhonePage(page);
     expect(calls).toStrictEqual([['phoneInit', { webkit: false }]]);
+  });
+});
+
+describe('phonePageProblem (the perf.mjs --phone guard, Task 16 review m2)', () => {
+  const ok = { device: 'phone', quality: 'low', minTenths: 5 };
+
+  it('is the Renderer\'s own phone floor, 0.5', () => {
+    expect(PHONE_FLOOR_TENTHS).toBe(PHONE_MIN_TENTHS);
+    expect(PHONE_FLOOR_TENTHS).toBe(5);
+  });
+
+  it('passes a phone page on Low with the 0.5 floor', () => {
+    expect(phonePageProblem(ok)).toBeNull();
+  });
+
+  it('refuses the 0.6 floor (a renderer built without { phone: true }), a missing floor, not Low, or no phone class', () => {
+    expect(phonePageProblem({ ...ok, minTenths: 6 })).toMatch(/0\.5 floor.*"minTenths":6/);
+    expect(phonePageProblem({ ...ok, minTenths: null })).not.toBeNull();
+    expect(phonePageProblem({ ...ok, quality: 'high' })).not.toBeNull();
+    expect(phonePageProblem({ ...ok, device: null })).not.toBeNull();
   });
 });
