@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { KID_TAP, TAP_FLOOR, bleedProblems, edgeBands, fitProblems } from '../../e2e/phone/rules';
-import type { BleedReading, Box, FitReading, FitTarget } from '../../e2e/phone/rules';
+import { KID_TAP, TAP_FLOOR, bleedProblems, edgeBands, fitProblems, intersect, rulesFor } from '../../e2e/phone/rules';
+import type { BleedReading, Box, FitReader, FitReading, FitTarget } from '../../e2e/phone/rules';
 
 // The phone fit audit's rules (e2e/phone/rules.ts), on made-up boxes and pictures: what the
 // browser specs (e2e/phone/*.spec.ts) then hold every screen to.
 
 const VIEW = { width: 667, height: 375, gutterX: 10, gutterTop: 6, gutterBottom: 6, scrollWidth: 667, scrollHeight: 375 };
 const box = (left: number, top: number, w: number, h: number): Box => ({ left, top, right: left + w, bottom: top + h });
-const target = (b: Box, primary = false, name = 'button[data-action="x"]'): FitTarget => ({ name, box: b, primary });
-const reading = (over: Partial<FitReading> = {}): FitReading => ({ view: VIEW, targets: [], clips: [], primaryCounts: {}, ...over });
+const target = (b: Box, matched: string[] = [], name = 'button[data-action="x"]', visible: Box | null = b, clippedBy: string | null = null): FitTarget =>
+  ({ name, box: b, visible, clippedBy, matched });
+const reader = (b: Box, kind: 'text' | 'picture' = 'text', visible: Box | null = b, clippedBy: string | null = null, name = 'p.panel__text'): FitReader =>
+  ({ name, box: b, visible, clippedBy, kind });
+const reading = (over: Partial<FitReading> = {}): FitReading => ({
+  view: VIEW, targets: [], readers: [], clips: [], scrollers: [], counts: {}, groups: {}, ...over,
+});
+const PRIMARY = '[data-action="play"]';
 
 describe('fitProblems', () => {
   it('a 44 px button inside the gutters fits; a 64 px primary fits', () => {
-    expect(fitProblems(reading({ targets: [target(box(10, 6, 44, 44)), target(box(100, 100, 120, 64), true)] }))).toEqual([]);
+    expect(fitProblems(
+      reading({ targets: [target(box(10, 6, 44, 44)), target(box(100, 100, 120, 64), [PRIMARY])], counts: { [PRIMARY]: 1 } }),
+      { min: { [PRIMARY]: KID_TAP } },
+    )).toEqual([]);
   });
 
   it('the floor is 44 on the short side, 64 for a primary, with half a pixel of rounding', () => {
@@ -22,8 +31,28 @@ describe('fitProblems', () => {
       expect.stringContaining('short side 43.4 < 44'),
     ]);
     expect(fitProblems(reading({ targets: [target(box(100, 100, 43.6, 200))] }))).toEqual([]);
-    expect(fitProblems(reading({ targets: [target(box(100, 100, 200, 63), true)] }))).toEqual([
-      expect.stringContaining('short side 63 < 64 (primary)'),
+    expect(fitProblems(
+      reading({ targets: [target(box(100, 100, 200, 63), [PRIMARY])], counts: { [PRIMARY]: 1 } }),
+      { min: { [PRIMARY]: KID_TAP } },
+    )).toEqual([expect.stringContaining('short side 63 < 64 ([data-action="play"])')]);
+  });
+
+  it('per-selector minimums: a short side (cards >= 52, PIN keys >= 56) or a width and a height', () => {
+    const card = '[data-hud="tray"] .card';
+    const key = '[data-key]';
+    const rules = { min: { [card]: 52, [key]: { w: 56, h: 60 } } };
+    const counts = { [card]: 2, [key]: 1 };
+    expect(fitProblems(reading({ targets: [target(box(100, 300, 52, 52), [card]), target(box(200, 100, 56, 60), [key])], counts }), rules)).toEqual([]);
+    expect(fitProblems(reading({ targets: [target(box(100, 300, 51, 51), [card])], counts }), rules)).toEqual([
+      expect.stringContaining('short side 51 < 52 ([data-hud="tray"] .card)'),
+    ]);
+    expect(fitProblems(reading({ targets: [target(box(200, 100, 55, 59), [key])], counts }), rules)).toEqual([
+      expect.stringContaining('width 55 < 56 ([data-key])'),
+      expect.stringContaining('height 59 < 60 ([data-key])'),
+    ]);
+    // A minimum under the floor never lowers it.
+    expect(fitProblems(reading({ targets: [target(box(100, 100, 40, 40), ['.x'])], counts: { '.x': 1 } }), { min: { '.x': 30 } })).toEqual([
+      expect.stringContaining('short side 40 < 44'),
     ]);
   });
 
@@ -46,10 +75,78 @@ describe('fitProblems', () => {
     expect(fitProblems(reading({ view: notch, targets: [target(box(59, 365, 44, 44))] }))).toEqual([]);
   });
 
-  it('a primary selector that matches nothing visible is a problem, not a pass', () => {
-    expect(fitProblems(reading({ primaryCounts: { '[data-action="play"]': 0, '[data-action="start"]': 1 } }))).toEqual([
-      'primary [data-action="play"]: nothing visible matches',
+  it('a tap target cut by a clipping ancestor is named, and its visible part is what is measured (I2)', () => {
+    const tray = 'div[data-hud="tray"]';
+    // The tenth card half cut by the tray's overflow: its box is 60 wide, 30 of it shows.
+    expect(fitProblems(reading({ targets: [target(box(500, 300, 60, 60), [], 'div.card', box(500, 300, 30, 60), tray)] }))).toEqual([
+      'div.card: cut off by div[data-hud="tray"] (visible 30x60 at 500,300 of 60x60 at 500,300)',
+      expect.stringContaining('short side 30 < 44'),
     ]);
+    expect(fitProblems(reading({ targets: [target(box(500, 300, 60, 60), [], 'div.card', null, tray)] }))).toEqual([
+      'div.card: hidden by div[data-hud="tray"] (60x60 at 500,300)',
+    ]);
+    // Cut by less than half a pixel is rounding, not a cut.
+    expect(fitProblems(reading({ targets: [target(box(500, 300, 60, 60), [], 'div.card', box(500.3, 300, 59.7, 60), tray)] }))).toEqual([]);
+  });
+
+  it('text and pictures that run off the screen or into the gutters are named (I1)', () => {
+    // A Level card's line 60 px past the bottom; its visible part (the page clips at the screen) is what is placed.
+    expect(fitProblems(reading({ readers: [reader(box(100, 340, 300, 95), 'text', box(100, 340, 300, 35), 'div.layer')] }))).toEqual([
+      expect.stringContaining('p.panel__text: text cut off by div.layer'),
+      expect.stringContaining('p.panel__text: text in the gutters'),
+    ]);
+    expect(fitProblems(reading({ readers: [reader(box(-20, 100, 900, 30))] }))).toEqual([
+      'p.panel__text: text outside the 667x375 viewport (900x30 at -20,100)',
+    ]);
+    expect(fitProblems(reading({ readers: [reader(box(3, 100, 40, 40), 'picture', box(3, 100, 40, 40), null, 'svg')] }))).toEqual([
+      expect.stringMatching(/^svg: picture in the gutters/),
+    ]);
+    // A picture cropped by its frame is a picture, not cut text.
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 80, 80), 'picture', box(110, 110, 60, 60), 'div.card')] }))).toEqual([]);
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 300, 30))] }))).toEqual([]);
+  });
+
+  it('text cut by an ancestor one level up (a span in a clipping button) is named (I3)', () => {
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 140, 20), 'text', box(100, 100, 90, 20), 'button[data-action="x"]', 'span.btn__label')] }))).toEqual([
+      'span.btn__label: text cut off by button[data-action="x"] (visible 90x20 at 100,100 of 140x20 at 100,100)',
+    ]);
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 140, 20), 'text', null, 'div.chip', 'span.chip__label')] }))).toEqual([
+      'span.chip__label: text hidden by div.chip (140x20 at 100,100)',
+    ]);
+    // Up to a pixel is anti-aliasing.
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 140, 20), 'text', box(100, 100, 139.2, 20))] }))).toEqual([]);
+  });
+
+  it('a panel that scrolls inside is named (I1); one that fits is not', () => {
+    const s = { name: 'div.grown__panel', scrollWidth: 300, clientWidth: 300, scrollHeight: 900, clientHeight: 200 };
+    expect(fitProblems(reading({ scrollers: [s] }))).toEqual(['div.grown__panel: scrolls inside (300x900 of content in 300x200)']);
+    expect(fitProblems(reading({ scrollers: [{ ...s, scrollHeight: 201 }] }))).toEqual([]);
+    expect(fitProblems(reading({ scrollers: [{ ...s, scrollHeight: 200, scrollWidth: 340 }] }))).toEqual([expect.stringContaining('scrolls inside')]);
+  });
+
+  it('apart: the selected hero must not reach into the top strip', () => {
+    const hero = '[data-hero]';
+    const strip = '[data-hud="topbar"]';
+    const rules = { apart: [[hero, strip]] as [string, string][] };
+    const counts = { [hero]: 1, [strip]: 1 };
+    const stripBox = { name: 'div[data-hud="topbar"]', box: box(10, 6, 647, 49) };
+    expect(fitProblems(reading({ counts, groups: { [hero]: [{ name: 'button[data-hero]', box: box(10, 55, 64, 64) }], [strip]: [stripBox] } }), rules)).toEqual([]);
+    expect(fitProblems(reading({ counts, groups: { [hero]: [{ name: 'button[data-hero]', box: box(10, 38, 64, 64) }], [strip]: [stripBox] } }), rules)).toEqual([
+      'button[data-hero] overlaps div[data-hud="topbar"] by 64x17 ([data-hero] apart from [data-hud="topbar"])',
+    ]);
+    expect(fitProblems(reading({ counts: { [hero]: 1 }, groups: {} }), rules)).toEqual([`${strip}: nothing visible matches`]);
+  });
+
+  it('intersect: the shared part, or null when two boxes only touch', () => {
+    expect(intersect(box(0, 0, 10, 10), box(5, 5, 10, 10))).toEqual(box(5, 5, 5, 5));
+    expect(intersect(box(0, 0, 10, 10), box(10, 0, 10, 10))).toBeNull();
+  });
+
+  it('a rules selector that matches nothing visible is a problem, not a pass', () => {
+    expect(fitProblems(
+      reading({ counts: { '[data-action="play"]': 0, '[data-action="start"]': 1 } }),
+      { min: { '[data-action="play"]': 64, '[data-action="start"]': 64 } },
+    )).toEqual(['[data-action="play"]: nothing visible matches']);
   });
 
   it('a page that scrolls either way is a problem', () => {
@@ -62,6 +159,16 @@ describe('fitProblems', () => {
     expect(fitProblems(reading({ clips: [clip] }))).toEqual(['span.btn__label: text clipped across (80 > 60)']);
     expect(fitProblems(reading({ clips: [{ ...clip, clipX: false, clipY: true }] }))).toEqual(['span.btn__label: text clipped down (30 > 10)']);
     expect(fitProblems(reading({ clips: [{ ...clip, scrollWidth: 61 }] }))).toEqual([]);
+  });
+});
+
+describe('rulesFor', () => {
+  it('primary is a 64 px minimum; with a min on the same selector the larger wins', () => {
+    expect(rulesFor({ primary: ['.a'], min: { '.b': 52 } })).toEqual({ min: { '.a': 64, '.b': 52 }, apart: [] });
+    expect(rulesFor({ primary: ['.a'], min: { '.a': 70 } }).min).toEqual({ '.a': 70 });
+    expect(rulesFor({ primary: ['.a'], min: { '.a': 52 } }).min).toEqual({ '.a': 64 });
+    expect(rulesFor({ primary: ['.a'], min: { '.a': { w: 80 } } }).min).toEqual({ '.a': { w: 80, h: 64 } });
+    expect(rulesFor({ apart: [['.h', '.t']] }).apart).toEqual([['.h', '.t']]);
   });
 });
 
