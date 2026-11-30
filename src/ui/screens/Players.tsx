@@ -14,6 +14,7 @@ import { GuestPlay, PlayerPicture } from './PlayerPicture';
 import { CLOUD_OFF, HOURGLASS, LOCK, PLUS } from './pictures';
 import './players.css';
 import { BackButton } from '../BackButton';
+import { isPhoneDevice } from '../../app/device';
 
 /** Hold the small lock this long to reach the grown-up gate. */
 export const GROWN_UP_HOLD_MS = 2000;
@@ -32,6 +33,39 @@ export function gridLayout(n: number, w: number, h: number): { cols: number; siz
     if (size > best.size) best = { cols, size };
   }
   return best;
+}
+
+/** Phones (spec §6.4): the back button's height (the phone --btn-h) and the gap under it. */
+const PHONE_TOP = 52 + 12;
+/** Phones: room under the grid for the lock (and the fake-cloud badge); offline, for the guest Play too. */
+const PHONE_BOTTOM = 64;
+const PHONE_OFFLINE_EXTRA = 24;
+/** Phones: room each side for the ring of the player last used (outline and offset) and its pulse. */
+const PHONE_RING = 10;
+
+/**
+ * The area the tiles may fill on a phone: the screen inside the gutters (a notch in landscape),
+ * under the back button, over the lock (offline also over the guest Play), less room for the ring.
+ */
+export function phoneGridArea(
+  v: { w: number; h: number }, g: { x: number; top: number; bottom: number }, offline: boolean,
+): { w: number; h: number } {
+  return {
+    w: v.w - 2 * g.x - 2 * PHONE_RING,
+    h: v.h - (g.top + PHONE_TOP) - (g.bottom + PHONE_BOTTOM + (offline ? PHONE_OFFLINE_EXTRA : 0)) - 2 * PHONE_RING,
+  };
+}
+
+/** The gutter tokens in pixels (phones only; read with each layout, which a resize triggers). */
+function phoneGutters(): { x: number; top: number; bottom: number } {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;'
+    + 'padding:var(--gutter-top,6px) var(--gutter-x,10px) var(--gutter-bottom,6px)';
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe);
+  const g = { x: parseFloat(cs.paddingLeft) || 10, top: parseFloat(cs.paddingTop) || 6, bottom: parseFloat(cs.paddingBottom) || 6 };
+  probe.remove();
+  return g;
 }
 
 function useViewport(): { w: number; h: number } {
@@ -109,7 +143,10 @@ function PlayerGrid({ roster, portraits }: { roster: Roster | null; portraits: R
   const top = Math.max(56, Math.min(88, view.h * 0.09)) + 28;
   // Offline the "play anyway" button sits under the grid.
   const offline = roster !== null && !roster.online && roster.pending !== true;
-  const { cols, size } = gridLayout(Math.max(1, n), view.w - 40, view.h - top - (offline ? 190 : 80));
+  const area = isPhoneDevice()
+    ? phoneGridArea(view, phoneGutters(), offline)
+    : { w: view.w - 40, h: view.h - top - (offline ? 190 : 80) };
+  const { cols, size } = gridLayout(Math.max(1, n), area.w, area.h);
   const lastFirst = roster?.players[0];
   const pulse = lastFirst !== undefined && lastFirst.exists && session.lastUsed() === lastFirst.slot;
 
