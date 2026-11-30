@@ -32,8 +32,21 @@ export interface Seen { name: string; box: Box; visible: Box | null; clippedBy: 
 /** One visible interactive element, with the audit selectors (`min`) it matched. */
 export interface FitTarget extends Seen { matched: string[] }
 
-/** Something a child reads or looks at: an element with text of its own, or a picture. */
-export interface FitReader extends Seen { kind: 'text' | 'picture' }
+/**
+ * Something a child reads or looks at: an element with text of its own, or a picture. A text
+ * holder is measured by its text (`text`: the boxes of its own text nodes' lines), not by its
+ * element box, so words that run past a holder that does not clip, into an ancestor that does,
+ * still count as cut (I3b). `clip` is the rectangle its clipping ancestors leave (reaching far off
+ * screen on an axis nothing clips); `clippedBy` the innermost ancestor that cuts it.
+ */
+export interface FitReader {
+  name: string;
+  kind: 'text' | 'picture';
+  box: Box;
+  text: Box[];
+  clip: Box;
+  clippedBy: string | null;
+}
 
 /** One visible element that clips its own text (`overflow: hidden` or `clip` on an axis). */
 export interface ClipCandidate {
@@ -106,6 +119,21 @@ export function intersect(a: Box, b: Box): Box | null {
   return wide(r) > EPS && tall(r) > EPS ? r : null;
 }
 /** The visible part is smaller than the box by more than `by` on some side. */
+/** The smallest box holding all of `boxes`. */
+export function union(boxes: Box[]): Box | null {
+  if (boxes.length === 0) return null;
+  return {
+    left: Math.min(...boxes.map((b) => b.left)), top: Math.min(...boxes.map((b) => b.top)),
+    right: Math.max(...boxes.map((b) => b.right)), bottom: Math.max(...boxes.map((b) => b.bottom)),
+  };
+}
+
+/** A reader as seen: its extent (its text's lines, else its box) cut by its clip rectangle. */
+export function readerSeen(rd: FitReader): Seen {
+  const extent = (rd.kind === 'text' ? union(rd.text) : null) ?? rd.box;
+  return { name: rd.name, box: extent, visible: intersect(extent, rd.clip), clippedBy: rd.clippedBy };
+}
+
 const cut = (s: Seen, by: number): boolean => s.visible !== null
   && (s.visible.left - s.box.left > by || s.visible.top - s.box.top > by || s.box.right - s.visible.right > by || s.box.bottom - s.visible.bottom > by);
 
@@ -155,9 +183,10 @@ export function fitProblems(r: FitReading, rules: FitRules = {}): string[] {
     }
   }
   for (const rd of readers) {
-    if (rd.kind === 'text' && rd.visible === null) out.push(`${rd.name}: text hidden by ${rd.clippedBy ?? 'a clipping ancestor'} (${size(rd.box)})`);
-    else if (rd.kind === 'text' && cut(rd, 1)) out.push(`${rd.name}: text cut off by ${rd.clippedBy} (visible ${size(rd.visible!)} of ${size(rd.box)})`);
-    if (rd.visible !== null) where(rd.name, rd.visible, rd.kind);
+    const sr = readerSeen(rd);
+    if (rd.kind === 'text' && sr.visible === null) out.push(`${rd.name}: text hidden by ${rd.clippedBy ?? 'a clipping ancestor'} (${size(sr.box)})`);
+    else if (rd.kind === 'text' && cut(sr, 1)) out.push(`${rd.name}: text cut off by ${rd.clippedBy} (visible ${size(sr.visible!)} of ${size(sr.box)})`);
+    if (sr.visible !== null) where(rd.name, sr.visible, rd.kind);
   }
   for (const c of clips) {
     if (c.clipX && c.scrollWidth > c.clientWidth + 1) out.push(`${c.name}: text clipped across (${c.scrollWidth} > ${c.clientWidth})`);

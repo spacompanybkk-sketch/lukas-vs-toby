@@ -73,13 +73,14 @@ export function readFit(page: Page, options: AuditOptions = {}): Promise<FitRead
         || /^rect\(\s*0(px)?[\s,]+0(px)?[\s,]+0(px)?[\s,]+0(px)?\s*\)$/.test(cs.clip);
     };
     /**
-     * The part of `el` that shows through the ancestors that clip it, below `#ui` (overflow other
-     * than visible, axis by axis, at their padding box). Only ancestors on its containing-block
-     * chain clip it: a fixed box escapes all but a transformed one, an absolute box the static ones.
+     * The rectangle the ancestors that clip `el` leave, below `#ui` (overflow other than visible,
+     * axis by axis, at their padding box; far off screen on an axis nothing clips), and the
+     * innermost of them that cuts `extent`. Only ancestors on its containing-block chain clip it:
+     * a fixed box escapes all but a transformed one, an absolute box the static ones.
      */
-    const seen = (el: Element): { box: B; visible: B | null; clippedBy: string | null } => {
-      const box = rect(el);
-      let v: B = { ...box };
+    const FAR = 1e9;
+    const clipOf = (el: Element, extent: B): { clip: B; clippedBy: string | null } => {
+      const clip: B = { left: -FAR, top: -FAR, right: FAR, bottom: FAR };
       let clippedBy: string | null = null;
       let mode = getComputedStyle(el).position;
       for (let p = el.parentElement; p !== null && p !== ui && p !== document.documentElement; p = p.parentElement) {
@@ -93,21 +94,36 @@ export function readFit(page: Page, options: AuditOptions = {}): Promise<FitRead
         if (!clipX && !clipY) continue;
         const r = p.getBoundingClientRect();
         const pad = { left: r.left + p.clientLeft, top: r.top + p.clientTop, right: r.left + p.clientLeft + p.clientWidth, bottom: r.top + p.clientTop + p.clientHeight };
-        const next = {
-          left: clipX ? Math.max(v.left, pad.left) : v.left,
-          right: clipX ? Math.min(v.right, pad.right) : v.right,
-          top: clipY ? Math.max(v.top, pad.top) : v.top,
-          bottom: clipY ? Math.min(v.bottom, pad.bottom) : v.bottom,
-        };
-        if (next.left !== v.left || next.right !== v.right || next.top !== v.top || next.bottom !== v.bottom) {
-          const lost = (next.right - next.left) * (next.bottom - next.top) < (v.right - v.left) * (v.bottom - v.top);
-          if (lost || clippedBy === null) clippedBy = name(p);
-        }
-        v = next;
-        if (v.right - v.left <= 0.5 || v.bottom - v.top <= 0.5) return { box, visible: null, clippedBy };
+        if (clipX) { clip.left = Math.max(clip.left, pad.left); clip.right = Math.min(clip.right, pad.right); }
+        if (clipY) { clip.top = Math.max(clip.top, pad.top); clip.bottom = Math.min(clip.bottom, pad.bottom); }
+        const cuts = (clipX && (extent.left < pad.left - 0.5 || extent.right > pad.right + 0.5))
+          || (clipY && (extent.top < pad.top - 0.5 || extent.bottom > pad.bottom + 0.5));
+        if (cuts && clippedBy === null) clippedBy = name(p);
       }
-      return { box, visible: v, clippedBy };
+      return { clip, clippedBy };
     };
+    /** A tap target's box and the part of it that shows (null when none does). */
+    const seen = (el: Element): { box: B; visible: B | null; clippedBy: string | null } => {
+      const box = rect(el);
+      const { clip, clippedBy } = clipOf(el, box);
+      const v = { left: Math.max(box.left, clip.left), top: Math.max(box.top, clip.top), right: Math.min(box.right, clip.right), bottom: Math.min(box.bottom, clip.bottom) };
+      return { box, visible: v.right - v.left > 0.5 && v.bottom - v.top > 0.5 ? v : null, clippedBy };
+    };
+    /** The boxes of the lines of `el`'s own non-empty text nodes (a Range each), not its element box. */
+    const textRects = (el: Element): B[] => {
+      const out: B[] = [];
+      for (const n of el.childNodes) {
+        if (n.nodeType !== Node.TEXT_NODE || (n.textContent ?? '').trim() === '') continue;
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) out.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      }
+      return out;
+    };
+    const extentOf = (boxes: B[], fallback: B): B => (boxes.length === 0 ? fallback : {
+      left: Math.min(...boxes.map((b) => b.left)), top: Math.min(...boxes.map((b) => b.top)),
+      right: Math.max(...boxes.map((b) => b.right)), bottom: Math.max(...boxes.map((b) => b.bottom)),
+    });
 
     // Tap targets: the audit selector, plus everything a `min` selector names.
     const counts: Record<string, number> = {};
@@ -127,7 +143,7 @@ export function readFit(page: Page, options: AuditOptions = {}): Promise<FitRead
     }
 
     // What a child reads or looks at, what clips its own text, and what scrolls inside.
-    const readers = [];
+    const readers: { name: string; kind: 'text' | 'picture'; box: B; text: B[]; clip: B; clippedBy: string | null }[] = [];
     const clips = [];
     const scrollers = [];
     for (const el of ui.querySelectorAll('*')) {
@@ -135,7 +151,9 @@ export function readFit(page: Page, options: AuditOptions = {}): Promise<FitRead
       const cs = getComputedStyle(el);
       const own = [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '');
       if (own && !forReaders(el)) {
-        readers.push({ name: name(el), ...seen(el), kind: 'text' as const });
+        const box = rect(el);
+        const text = textRects(el);
+        readers.push({ name: name(el), kind: 'text' as const, box, text, ...clipOf(el, extentOf(text, box)) });
         const clipX = cs.overflowX === 'hidden' || cs.overflowX === 'clip';
         const clipY = cs.overflowY === 'hidden' || cs.overflowY === 'clip';
         if (clipX || clipY) {
@@ -145,7 +163,8 @@ export function readFit(page: Page, options: AuditOptions = {}): Promise<FitRead
           });
         }
       } else if (el.matches(pictures)) {
-        readers.push({ name: name(el), ...seen(el), kind: 'picture' as const });
+        const box = rect(el);
+        readers.push({ name: name(el), kind: 'picture' as const, box, text: [], ...clipOf(el, box) });
       }
       const scrolls = (o: string): boolean => o === 'auto' || o === 'scroll';
       if (el.tagName !== 'CANVAS' && (scrolls(cs.overflowX) || scrolls(cs.overflowY))) {

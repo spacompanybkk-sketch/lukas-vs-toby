@@ -9,8 +9,10 @@ const VIEW = { width: 667, height: 375, gutterX: 10, gutterTop: 6, gutterBottom:
 const box = (left: number, top: number, w: number, h: number): Box => ({ left, top, right: left + w, bottom: top + h });
 const target = (b: Box, matched: string[] = [], name = 'button[data-action="x"]', visible: Box | null = b, clippedBy: string | null = null): FitTarget =>
   ({ name, box: b, visible, clippedBy, matched });
-const reader = (b: Box, kind: 'text' | 'picture' = 'text', visible: Box | null = b, clippedBy: string | null = null, name = 'p.panel__text'): FitReader =>
-  ({ name, box: b, visible, clippedBy, kind });
+/** Nothing clips: the clip rectangle reaches far past the screen every way. */
+const OPEN: Box = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 };
+const reader = (b: Box, kind: 'text' | 'picture' = 'text', clip: Box = OPEN, clippedBy: string | null = null, name = 'p.panel__text', text: Box[] = []): FitReader =>
+  ({ name, box: b, text, clip, clippedBy, kind });
 const reading = (over: Partial<FitReading> = {}): FitReading => ({
   view: VIEW, targets: [], readers: [], clips: [], scrollers: [], counts: {}, groups: {}, ...over,
 });
@@ -91,14 +93,14 @@ describe('fitProblems', () => {
 
   it('text and pictures that run off the screen or into the gutters are named (I1)', () => {
     // A Level card's line 60 px past the bottom; its visible part (the page clips at the screen) is what is placed.
-    expect(fitProblems(reading({ readers: [reader(box(100, 340, 300, 95), 'text', box(100, 340, 300, 35), 'div.layer')] }))).toEqual([
+    expect(fitProblems(reading({ readers: [reader(box(100, 340, 300, 95), 'text', { ...OPEN, bottom: 375 }, 'div.layer')] }))).toEqual([
       expect.stringContaining('p.panel__text: text cut off by div.layer'),
       expect.stringContaining('p.panel__text: text in the gutters'),
     ]);
     expect(fitProblems(reading({ readers: [reader(box(-20, 100, 900, 30))] }))).toEqual([
       'p.panel__text: text outside the 667x375 viewport (900x30 at -20,100)',
     ]);
-    expect(fitProblems(reading({ readers: [reader(box(3, 100, 40, 40), 'picture', box(3, 100, 40, 40), null, 'svg')] }))).toEqual([
+    expect(fitProblems(reading({ readers: [reader(box(3, 100, 40, 40), 'picture', OPEN, null, 'svg')] }))).toEqual([
       expect.stringMatching(/^svg: picture in the gutters/),
     ]);
     // A picture cropped by its frame is a picture, not cut text.
@@ -107,14 +109,34 @@ describe('fitProblems', () => {
   });
 
   it('text cut by an ancestor one level up (a span in a clipping button) is named (I3)', () => {
-    expect(fitProblems(reading({ readers: [reader(box(100, 100, 140, 20), 'text', box(100, 100, 90, 20), 'button[data-action="x"]', 'span.btn__label')] }))).toEqual([
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 140, 20), 'text', box(100, 90, 90, 40), 'button[data-action="x"]', 'span.btn__label')] }))).toEqual([
       'span.btn__label: text cut off by button[data-action="x"] (visible 90x20 at 100,100 of 140x20 at 100,100)',
     ]);
-    expect(fitProblems(reading({ readers: [reader(box(100, 100, 140, 20), 'text', null, 'div.chip', 'span.chip__label')] }))).toEqual([
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 140, 20), 'text', box(300, 100, 50, 20), 'div.chip', 'span.chip__label')] }))).toEqual([
       'span.chip__label: text hidden by div.chip (140x20 at 100,100)',
     ]);
     // Up to a pixel is anti-aliasing.
-    expect(fitProblems(reading({ readers: [reader(box(100, 100, 140, 20), 'text', box(100, 100, 139.2, 20))] }))).toEqual([]);
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 140, 20), 'text', box(100, 100, 139.2, 20), 'div.x')] }))).toEqual([]);
+  });
+
+  it('text is measured by its own extent, not its holder\'s box: a nowrap label as wide as its clipping card, its text 30 px wider, is cut (I3b)', () => {
+    const card = box(100, 300, 64, 64);
+    const label = box(100, 340, 64, 18); // display:block, the card's width, overflow visible
+    const text = [box(100, 340, 94, 18)]; // the words run 30 px past the card's right edge
+    expect(fitProblems(reading({ readers: [reader(label, 'text', card, 'div.card', 'span.card__label', text)] }))).toEqual([
+      'span.card__label: text cut off by div.card (visible 64x18 at 100,340 of 94x18 at 100,340)',
+    ]);
+    // Text that fits inside the card passes, though its box is the card's width.
+    expect(fitProblems(reading({ readers: [reader(label, 'text', card, 'div.card', 'span.card__label', [box(110, 340, 44, 18)])] }))).toEqual([]);
+    // A third line running out under a fixed-height block: the text rects are joined.
+    const lines = [box(100, 100, 200, 18), box(100, 118, 200, 18), box(100, 136, 120, 18)];
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 200, 36), 'text', box(100, 100, 200, 36), 'div.desc', 'p', lines)] }))).toEqual([
+      'p: text cut off by div.desc (visible 200x36 at 100,100 of 200x54 at 100,100)',
+    ]);
+    // The text's extent is also what is placed on the screen (I1): words past the right gutter.
+    expect(fitProblems(reading({ readers: [reader(box(500, 100, 150, 18), 'text', OPEN, null, 'p', [box(500, 100, 162, 18)])] }))).toEqual([
+      'p: text in the gutters x 10 top 6 bottom 6 (162x18 at 500,100)',
+    ]);
   });
 
   it('a panel that scrolls inside is named (I1); one that fits is not', () => {
