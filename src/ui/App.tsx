@@ -143,7 +143,8 @@ const ACTIVATION_EVENTS = ['pointerup', 'touchend', 'click', 'keydown'] as const
 
 /**
  * Touch housekeeping for iPad Safari: an (empty) touchstart listener makes `:active` work, so
- * buttons visibly press; pinch gestures are cancelled so the page never zooms. `onGesture` is
+ * buttons visibly press; pinch gestures are cancelled so the page never zooms (and on a phone a
+ * long press opens no menu). `onGesture` is
  * offered every activation for as long as the app is mounted: Safari can suspend the audio at any
  * time, and only a gesture may resume it. On a phone (only) the same activation also asks for
  * full screen (Android; `phoneFullscreen` does nothing where the browser cannot).
@@ -157,7 +158,8 @@ function useTouchHousekeeping(onGesture: (() => boolean | Promise<boolean>) | un
     // One tap fires pointerup, touchend and click: while an answer is still on its way, the
     // later events of the same tap are not offered again.
     let waiting = false;
-    const fullscreen = isPhoneDevice() ? phoneFullscreen(browserFullscreenEnv()) : null;
+    const phone = isPhoneDevice();
+    const fullscreen = phone ? phoneFullscreen(browserFullscreenEnv()) : null;
     const gesture = (): void => {
       fullscreen?.onGesture();
       const cb = callback.current;
@@ -179,8 +181,12 @@ function useTouchHousekeeping(onGesture: (() => boolean | Promise<boolean>) | un
     };
     document.addEventListener('touchstart', noop, { passive: true });
     document.addEventListener('gesturestart', noGesture);
+    // Phones only: a long press fires `contextmenu`, which on Android opens a menu over a picture
+    // ("Download image", "Share"). Nothing in the game has a menu, so none opens.
+    if (phone) document.addEventListener('contextmenu', noGesture);
     for (const name of ACTIVATION_EVENTS) document.addEventListener(name, gesture, true);
     return () => {
+      if (phone) document.removeEventListener('contextmenu', noGesture);
       for (const name of ACTIVATION_EVENTS) document.removeEventListener(name, gesture, true);
       document.removeEventListener('touchstart', noop);
       document.removeEventListener('gesturestart', noGesture);

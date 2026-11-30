@@ -447,6 +447,39 @@ describe('App flow', () => {
     }
   });
 
+  // A long press on Android fires `contextmenu`: on a picture it opens "Download image / Share".
+  // Mobile Task 15: on phones the App stops it everywhere; elsewhere nothing changes.
+  const longPress = (on: Element): Event => {
+    const e = new Event('contextmenu', { bubbles: true, cancelable: true });
+    on.dispatchEvent(e);
+    return e;
+  };
+
+  it('on a phone a long press opens no menu anywhere (a picture, a button), for as long as the App is mounted', () => {
+    document.documentElement.dataset.device = 'phone';
+    const img = document.body.appendChild(document.createElement('img'));
+    try {
+      act(() => render(<App />, root));
+      expect(longPress(img).defaultPrevented).toBe(true);
+      expect(longPress(document.body).defaultPrevented).toBe(true);
+      act(() => render(null, root));
+      expect(longPress(img).defaultPrevented).toBe(false); // gone with the App
+    } finally {
+      img.remove();
+      delete document.documentElement.dataset.device;
+    }
+  });
+
+  it('without data-device a long press is left to the browser, as before', () => {
+    const img = document.body.appendChild(document.createElement('img'));
+    try {
+      act(() => render(<App />, root));
+      expect(longPress(img).defaultPrevented).toBe(false);
+    } finally {
+      img.remove();
+    }
+  });
+
   describe('the iPhone install guide', () => {
     const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
     /** Runs `f` as an iPhone browser tab: the UA and platform say iPhone, `navigator.standalone` as given. */
