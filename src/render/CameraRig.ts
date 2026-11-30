@@ -228,9 +228,28 @@ export class CameraRig {
    * lesson), where the framed shot must come back untouched.
    */
   focus(box: FrameBox | null, view: FrameView = {}): void {
-    this.focusSubject = box ? subjectOf(box, view) : null;
+    this.focusSubject = box ? this.underHud(subjectOf(box, view), view) : null;
     if (this.focusSubject !== null) this.fit(this.focusSubject, this.focusOrbit);
     this.apply();
+  }
+
+  /**
+   * Phones (a phone lawn shot is on): a close-up that names none of its margins keeps out from
+   * under the phone HUD, with the lawn shot's free room on each edge and its field of view, in
+   * place of the iPad HUD's shares. Anywhere else `subject` as it is.
+   */
+  private underHud(subject: Subject, view: FrameView): Subject {
+    const lawn = this.lawn;
+    if (lawn.freeLeft === undefined || lawn.freeRight === undefined) return subject;
+    if (view.side !== undefined || view.top !== undefined || view.bottom !== undefined) return subject;
+    return {
+      ...subject,
+      freeX: lawn.freeX,
+      freeTop: lawn.freeTop,
+      freeBottom: lawn.freeBottom,
+      freeLeft: lawn.freeLeft,
+      freeRight: lawn.freeRight,
+    };
   }
 
   /** A focus is on, or still easing back. */
