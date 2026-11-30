@@ -270,3 +270,57 @@ body.has-stage { --menu-backdrop: var(--menu-dim); }
   height: 6px;
   background: var(--ink);
 }
+:root[data-device='phone'] .title__full {
+  /* An iPhone browser tab only (Title's onFullScreen): the way back to the install guide, a big
+   * picture button in the bottom right corner, clear of PLAY, the gear and the test badge. */
+  position: absolute;
+  right: var(--gutter-x);
+  bottom: calc(var(--gutter-bottom) + var(--px-lip));
+  width: 64px;
+  min-height: 64px;
+  padding: 6px 6px calc(var(--px-bev) + 6px);
+}
+:root[data-device='phone'] .title__full-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+:root[data-device='phone'] .sidepick {
+  /* The Quick Battle side pick on a phone (spec §6.5): landscape, two columns. The two boys on
+   * the left, the three difficulties and START stacked on the right, all sized from the layer
+   * (a size container: 100cqh is the height inside the gutters). */
+  container-type: size;
+}
+:root[data-device='phone'] .sidepick__body {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: 'sides skills' 'sides start';
+  align-items: center;
+  justify-content: center;
+  column-gap: 22px;
+  row-gap: 14px;
+  width: 100%;
+}
+:root[data-device='phone'] .sidepick__sides { grid-area: sides; gap: 14px; }
+:root[data-device='phone'] .boy {
+  width: clamp(140px, calc((100cqh - 100px) * 0.57), 190px);
+  padding: calc(var(--px-bev) + 6px);
+  gap: 4px;
+}
+:root[data-device='phone'] .boy__name { margin-top: 2px; }
+:root[data-device='phone'] .sidepick__skills {
+  grid-area: skills;
+  align-self: end;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+:root[data-device='phone'] .skill { justify-content: flex-start; }
+:root[data-device='phone'] .sidepick__start {
+  grid-area: start;
+  align-self: start;
+  min-width: 0;
+  width: 100%;
+}

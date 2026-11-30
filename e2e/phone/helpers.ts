@@ -1,3 +1,4 @@
+import { devices } from '@playwright/test';
 import type { Browser, BrowserContext, Locator, Page, TestInfo } from '@playwright/test';
 import { decodePng } from '../../tools/png.mjs';
 import { expect, expectClean, watchPage } from '../fixtures';
@@ -72,17 +73,35 @@ export interface PhonePage { context: BrowserContext; page: Page; problems: Prob
  * same watch for console errors as every test page. Close it with `closePhone`.
  */
 export async function newPhonePage(browser: Browser, info: TestInfo, size: PhoneSize): Promise<PhonePage> {
+  return phonePage(browser, info, size, false);
+}
+
+/** iPhone Safari's user agent (the phone-webkit project's). */
+export const IPHONE_UA = devices['iPhone SE (3rd gen) landscape'].userAgent;
+
+/**
+ * A new page on an iPhone browser tab of `size`, in whatever browser the project runs: the iPhone's
+ * user agent, touch, isMobile, pixel ratio 2, and the phone init script as on WebKit (no element
+ * full screen, `navigator.standalone` false, or true with `standalone=1` in the URL). On
+ * phone-chromium this is how the install guide is reached (phone-webkit cannot launch on every Mac,
+ * spec Risk 1). Close it with `closePhone`.
+ */
+export async function newIphonePage(browser: Browser, info: TestInfo, size: PhoneSize): Promise<PhonePage> {
+  return phonePage(browser, info, size, true);
+}
+
+async function phonePage(browser: Browser, info: TestInfo, size: PhoneSize, iphone: boolean): Promise<PhonePage> {
   const use = info.project.use;
   const context = await browser.newContext({
-    userAgent: use.userAgent,
-    deviceScaleFactor: use.deviceScaleFactor,
-    hasTouch: use.hasTouch,
-    isMobile: use.isMobile,
+    userAgent: iphone ? IPHONE_UA : use.userAgent,
+    deviceScaleFactor: iphone ? 2 : use.deviceScaleFactor,
+    hasTouch: iphone ? true : use.hasTouch,
+    isMobile: iphone ? true : use.isMobile,
     baseURL: use.baseURL,
     viewport: { width: size.width, height: size.height },
     screen: { width: size.width, height: size.height },
   });
-  await context.addInitScript(phoneInit, { webkit: browser.browserType().name() === 'webkit' });
+  await context.addInitScript(phoneInit, { webkit: iphone || browser.browserType().name() === 'webkit' });
   if (size.insets) await context.addInitScript(insetsInit, size.insets);
   const page = await context.newPage();
   const problems = await watchPage(page);
@@ -100,6 +119,26 @@ export async function openGame(page: Page, extra = ''): Promise<void> {
   await page.goto(`/?debug&cloud=fake${extra}`);
   await expect(page.locator('html')).toHaveAttribute('data-device', 'phone');
   await page.evaluate(() => window.__lvt.ready);
+}
+
+/**
+ * Waits until the screen is at rest: every animation that ends (a pop, a drop, a slide-in) has
+ * ended, so the audit measures the boxes a child sees once the screen has come in, not a frame of
+ * its entrance (a button popping in from scale 0.6 is 0.6 of its size for a moment). Animations
+ * that loop for ever (a gentle breathe) are left running. Gives up after `timeoutMs`.
+ */
+export async function settle(page: Page, timeoutMs = 5_000): Promise<void> {
+  await page.evaluate(async (ms) => {
+    const ending = document.getAnimations().filter((a) => {
+      const t = a.effect?.getComputedTiming();
+      return t !== undefined && t.iterations !== Infinity && a.playState !== 'finished';
+    });
+    await Promise.race([
+      Promise.all(ending.map((a) => a.finished.catch(() => undefined))),
+      new Promise((resolve) => setTimeout(resolve, ms)),
+    ]);
+  }, timeoutMs);
+  await frames(page, 2);
 }
 
 /** A finger tap: every phone project has touch. */
