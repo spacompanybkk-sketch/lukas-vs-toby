@@ -64,13 +64,15 @@ for (const { label, size: sizeOf } of SIZES) {
 }
 
 /** What follows the window in a battle: the canvas box, the camera's aspect, and the tray's gap to the bottom. */
-async function battleFit(page: Page): Promise<{ w: number; h: number; canvas: { w: number; h: number }; aspect: number; trayGap: number; trayTop: number }> {
+async function battleFit(page: Page): Promise<{ w: number; h: number; canvas: { w: number; h: number }; buffer: { w: number; h: number }; aspect: number; trayGap: number; trayTop: number }> {
   return page.evaluate(() => {
-    const c = document.getElementById('game')!.getBoundingClientRect();
+    const game = document.getElementById('game') as HTMLCanvasElement;
+    const c = game.getBoundingClientRect();
     const tray = document.querySelector('[data-hud="tray"]')!.getBoundingClientRect();
     return {
       w: window.innerWidth, h: window.innerHeight,
       canvas: { w: c.width, h: c.height },
+      buffer: { w: game.width, h: game.height },
       aspect: (window.__lvt as any).stage.camera.aspect as number,
       trayGap: window.innerHeight - tray.bottom,
       trayTop: tray.top,
@@ -90,6 +92,10 @@ test('the address bar comes and goes (the window 56 px shorter, then back): the 
     expect(now.h).toBe(height);
     expect(now.canvas).toEqual({ w: own.width, h: height });
     expect(now.aspect).toBeCloseTo(own.width / height, 3);
+    // The drawing buffer is re-fitted too (Renderer.setSize), not only the CSS box: its shape is
+    // the window's (to a pixel of rounding at the render scale), and its height changed with it.
+    expect(Math.abs(now.buffer.w / now.buffer.h - own.width / height)).toBeLessThan(0.01);
+    if (height !== own.height) expect(now.buffer.h).toBeLessThan(before.buffer.h);
     // The tray stays on the bottom gutter, so it moves with the window's bottom edge.
     expect(Math.abs(now.trayGap - before.trayGap)).toBeLessThanOrEqual(1);
     expect(Math.abs(now.trayTop - (before.trayTop + height - own.height))).toBeLessThanOrEqual(1);
@@ -119,7 +125,7 @@ test('turned to portrait: the rotate picture covers the screen and the app is in
 test('the manifest and the icons are served, with the right types and fields', async ({ page }) => {
   const manifest = await page.request.get('/manifest.webmanifest');
   expect(manifest.status()).toBe(200);
-  expect(manifest.headers()['content-type']).toMatch(/application\/(manifest\+)?json/);
+  expect(manifest.headers()['content-type']).toMatch(/^application\/manifest\+json(;|$)/);
   const body = await manifest.json() as { display: string; orientation: string; start_url: string; icons: { src: string }[] };
   expect(body).toMatchObject({ display: 'fullscreen', orientation: 'landscape', start_url: '/' });
   await openGame(page);
@@ -189,7 +195,7 @@ test('Chromium: the first tap asks for full screen with the bars hidden, then lo
 // iPhone (phone-webkit, opt-in): a browser tab shows the install guide; a Home Screen launch does not.
 
 for (const size of [SE, PRO_MAX]) {
-  test(`WebKit ${size.name}: an iPhone tab opens on the install guide, which fits; ▶ goes to the Title; no full screen is asked`, async ({ browser }) => {
+  test(`WebKit ${size.name}: an iPhone tab opens on the install guide, which fits; ▶ goes to the Title; without element full screen a tap leaves the page as it is`, async ({ browser }) => {
     test.skip(!isWebkit(), 'iPhone (WebKit) only');
     const phone = await newPhonePage(browser, test.info(), size);
     const { page } = phone;

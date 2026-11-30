@@ -309,7 +309,7 @@ The 20 rulings in spec §3 apply. These are the extra ones for execution:
   - `useViewport`'s probe (`src/ui/hud/trayLayout.ts` ~156) must also read `--gutter-top` on phones (spec §5.5), for the camera's free top; Task 6 set the token but left the probe to this task.
 
 - [ ] **Step 1: Write the failing tests:**
-  - at 667×375 (no insets) and 932×430 (insets 59/0/21/59), with full hands, the boss bar on and off, and the powers column on the left and on the right: every tile's projected box meets the minimums of spec §6.3;
+  - at 667×375 (no insets) and 932×430 (insets t0/r59/b21/l59 (top/right/bottom/left)), with full hands, the boss bar on and off, and the powers column on the left and on the right: every tile's projected box meets the minimums of spec §6.3;
   - the whole lawn (x 0–10, z 0–5, y 0) projects inside the free rectangle;
   - `pickTile` at each projected tile centre returns that tile, and at points 1 px inside each tile corner returns it too;
   - punch, shake, intro and focus still return to the phone shot after `reset()`;
@@ -341,7 +341,7 @@ The 20 rulings in spec §3 apply. These are the extra ones for execution:
   - `auditFit(page, { primary: string[] })` checks spec §12.1.
 
 - [ ] **Step 1:** Machine checks and the lock. Write `e2e/phone/fullscreen.spec.ts`:
-  - at 667×375, at 932×430 with insets 59/0/21/59 and at the project's own size, on the Title, Home (after a fake-cloud login by taps), Map, a battle (`?scene=battle`), Pause and Result: `expectFullBleed`;
+  - at 667×375, at 932×430 with insets t0/r59/b21/l59 (top/right/bottom/left) and at the project's own size, on the Title, Home (after a fake-cloud login by taps), Map, a battle (`?scene=battle`), Pause and Result: `expectFullBleed`;
   - a viewport height change of −56 px and back gives `expectFullBleed`, with the tray and canvas sizes following within two animation frames;
   - rotation 375×667 shows `[data-screen="rotate"]` covering the viewport while the app is `inert`, and back to landscape gives `expectFullBleed`;
   - Chromium: the first tap gives `document.fullscreenElement === document.documentElement`, and `requestFullscreen` was called with `navigationUI: 'hide'` (spy) followed by `screen.orientation.lock('landscape')` (spy, its rejection tolerated); `document.exitFullscreen()` then the next tap enters again; the install guide is never shown;

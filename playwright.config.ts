@@ -1,5 +1,6 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
-import { PHONE_WEBKIT_ENV, phoneWebkitWanted } from './e2e/phone/projects';
+import { PHONE_WEBKIT_ENV, phonePatterns, phoneWebkitWanted } from './e2e/phone/projects';
 
 // Browser proof: builds the game and serves its own copy on 5314 (never the dev server on 5303),
 // then plays it in Chromium with the real GPU (software GL if the probe in e2e/global-setup.ts
@@ -18,8 +19,9 @@ const FAKEDB = Number(process.env.LVT_FAKEDB_PORT) || 5316;
 // workers (which load this file again) and the global setup see the same project list.
 if (phoneWebkitWanted(process.env, process.argv)) process.env[PHONE_WEBKIT_ENV] = '1';
 const PHONE_WEBKIT = process.env[PHONE_WEBKIT_ENV] === '1';
-/** The phone projects' files (plan Ruling 3); ipad and desktop ignore e2e/phone/. */
-const PHONE_SPECS = /(phone\/.*|touch)\.spec\.ts$/;
+/** The phone projects' files (plan Ruling 3); ipad and desktop ignore e2e/phone/. Anchored to this repo's e2e/. */
+const PHONE = phonePatterns(fileURLToPath(new URL('./e2e', import.meta.url)));
+const PHONE_SPECS = PHONE.specs;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -55,13 +57,13 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testIgnore: [/touch\.spec/, /phone\//],
+      testIgnore: [/touch\.spec/, PHONE.dir],
       use: { browserName: 'chromium', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
     },
     {
       name: 'ipad',
       testMatch: /\.spec\.ts$/, // everything, the touch specs included, but not the phone specs
-      testIgnore: /phone\//,
+      testIgnore: PHONE.dir,
       use: {
         browserName: 'chromium', viewport: { width: 1024, height: 768 },
         hasTouch: true, isMobile: false, deviceScaleFactor: 2,

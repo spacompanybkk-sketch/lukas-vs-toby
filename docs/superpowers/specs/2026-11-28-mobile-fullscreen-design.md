@@ -198,7 +198,7 @@ On phones the gutter tokens read through four tokens, `--safe-t/-r/-b/-l: env(sa
 - `--gutter-top: max(6px, var(--safe-t))`;
 - `--gutter-bottom: max(6px, var(--safe-b))`.
 
-Tests override the four `--safe-*` tokens to simulate a notch (59/0/21/59 for 932×430). The canvas always fills the whole screen, under the notch and the home indicator: the sky and lawn are the "edges", so a notch never shows a strip. Only interactive and reading elements stay inside the gutters.
+Tests override the four `--safe-*` tokens to simulate a notch (t0/r59/b21/l59 (top/right/bottom/left) for 932×430). The canvas always fills the whole screen, under the notch and the home indicator: the sky and lawn are the "edges", so a notch never shows a strip. Only interactive and reading elements stay inside the gutters.
 
 `useViewport`'s probe already reads `--gutter-x` and `--gutter-bottom`. It also reads `--gutter-top` on phones, for the camera's free top.
 
@@ -224,7 +224,7 @@ At 375 px tall most of today's `vh` clamps already sit at their minimums. The ph
 
 ### 6.2 Battle HUD
 
-667×375 (iPhone SE, no notch) and 932×430 (Pro Max, insets 59/0/21/59):
+667×375 (iPhone SE, no notch) and 932×430 (Pro Max, insets t0/r59/b21/l59 (top/right/bottom/left)):
 
 ```text
 ┌───────────────────────────────────────────────────────────────┐

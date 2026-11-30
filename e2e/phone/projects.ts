@@ -15,3 +15,19 @@ export function phoneWebkitWanted(env: Record<string, string | undefined>, argv:
     return false;
   });
 }
+
+const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The phone projects' file patterns, anchored to the repo's own `e2e` directory (Playwright matches
+ * absolute paths, so a bare /phone\// would also match a checkout under …/iphone/ or …/phone/):
+ * - `specs`: e2e/phone/**.spec.ts and e2e/touch.spec.ts (the phone projects' testMatch);
+ * - `dir`: anything under e2e/phone/ (ipad's and desktop's testIgnore).
+ */
+export function phonePatterns(e2eDir: string): { specs: RegExp; dir: RegExp } {
+  const root = `^${escape(e2eDir.replace(/[\\/]+$/, ''))}[\\\\/]`;
+  return {
+    specs: new RegExp(`${root}(phone[\\\\/].*|touch)\\.spec\\.ts$`),
+    dir: new RegExp(`${root}phone[\\\\/]`),
+  };
+}
