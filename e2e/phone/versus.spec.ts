@@ -210,3 +210,46 @@ for (const size of SIZES) {
     await closePhone(phone);
   });
 }
+
+// Mobile Task 15 (Task 14 review M2): the Title's "back to the battle" button after the phone is
+// reloaded mid-match.
+for (const size of SIZES) {
+  test(`${size.name}: reloaded mid-match, the phone's way back to the battle (the Title's rejoin button) fits and works by a tap`, async ({ browser }, info) => {
+    test.skip(info.project.name !== 'phone-chromium', 'Versus is proven on one project (phone-chromium)');
+    test.setTimeout(150_000);
+    await fakeReset();
+    const phone = await versusPhone(browser, size, 4000);
+    const lukas = phone.page;
+    const toby = await openVersusPage(browser, { testBaseHp: 4000 });
+    try {
+      await logInByTaps(lukas, '123', 'p01');
+      await logIn(toby, '123', 'p02');
+      await toby.locator('[data-home="play"]').click();
+      await toby.locator('[data-play="versus"]').click();
+      await toby.locator('[data-face="p01"]').click();
+      await toby.locator('[data-invite-card] [data-action="send"]').click();
+      await press(lukas.locator('[data-invite-panel] [data-action="accept"]'));
+      await Promise.all([waitLive(lukas), waitLive(toby)]);
+      // The phone is reloaded (the page dropped, the tab woken): the Title, logged out; Lukas logs in again by taps.
+      await lukas.reload();
+      await lukas.evaluate(() => window.__lvt.ready);
+      await expect(lukas.locator('[data-screen="title"]')).toBeVisible();
+      await logInByTaps(lukas, '123', 'p01');
+      // The button shows on the Title while a player is logged in, and no menu leads back to the
+      // Title while logged in (Home's door logs out first): found here, on every device, and
+      // reported (task-15-report.md). So the Title is reached by the debug hook; the button itself
+      // is then measured and pressed by a finger.
+      await lukas.evaluate(() => (window.__lvt as any).go({ name: 'title' }));
+      const rejoin = lukas.locator('[data-screen="title"] [data-action="rejoin"]');
+      await expect(rejoin).toBeVisible();
+      await fits(lukas, { primary: ['[data-action="rejoin"]'], apart: [['[data-action="rejoin"]', '[data-screen="title"] .logo']] }, `${size.width}-vs-rejoin`);
+      await press(rejoin);
+      await waitLive(lukas);
+      expect(await mySide(lukas)).toBe('plants');
+      await expect(lukas.locator('[data-hud="tray"]')).toBeVisible();
+    } finally {
+      await closeVersusPage(toby);
+    }
+    await closePhone(phone);
+  });
+}

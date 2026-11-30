@@ -4,8 +4,8 @@ import {
   frames, mergedEvents, plantAt, plantVia, recordMerges, snapshot, startBattle, tilePoint, unitPoint, waitCardReady,
 } from './helpers';
 
-// The same game played with a finger (touch events, not a mouse). Only the ipad project runs this
-// file (see `testIgnore` on the desktop project in playwright.config.ts).
+// The same game played with a finger (touch events, not a mouse). The ipad project and the phone
+// projects run this file (see `testIgnore` on the desktop project in playwright.config.ts).
 
 /** Records every pointer event the page gets, so a test can say that fingers, not a mouse, did the work. */
 test.beforeEach(async ({ page }) => {
@@ -142,16 +142,28 @@ test('Toby merges by touch: a tap on the walking zombie, and a drag of its card 
   expect(zombies, 'no second Brain Eater').toHaveLength(1);
 });
 
+/**
+ * Turns the device (plan Ruling 4, mobile Task 15): the project's own landscape size, or the same
+ * turned upright. On the iPad project that is 1024x768 and 768x1024, as always. On a phone the
+ * taps on the way in took the page full screen (Android), and Playwright cannot resize a
+ * full-screen window, so the page leaves full screen first (a phone in a tab turns with its bars).
+ */
+async function turn(page: Page, to: 'portrait' | 'landscape'): Promise<void> {
+  const own = test.info().project.use.viewport ?? { width: 1024, height: 768 };
+  await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+  await page.setViewportSize(to === 'portrait' ? { width: own.height, height: own.width } : own);
+}
+
 test('held upright (portrait) the turn-your-device screen shows and the battle pauses', async ({ page }) => {
   await startBattle(page, 'plants');
-  await page.setViewportSize({ width: 768, height: 1024 });
+  await turn(page, 'portrait');
   await expect(page.locator('[data-screen="rotate"]')).toBeVisible();
   await expect.poll(async () => (await snapshot(page)).paused).toBe(true);
   const tick = (await snapshot(page)).tick;
   await frames(page, 20);
   expect((await snapshot(page)).tick).toBe(tick);
   // Turning back shows the pause menu; the battle waits for Resume.
-  await page.setViewportSize({ width: 1024, height: 768 });
+  await turn(page, 'landscape');
   await expect(page.locator('[data-screen="rotate"]')).toHaveCount(0);
   await expect(page.locator('[data-screen="pause"]')).toBeVisible();
   expect((await snapshot(page)).paused).toBe(true);
