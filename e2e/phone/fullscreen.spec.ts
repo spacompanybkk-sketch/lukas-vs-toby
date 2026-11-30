@@ -93,8 +93,11 @@ test('the address bar comes and goes (the window 56 px shorter, then back): the 
     // The tray stays on the bottom gutter, so it moves with the window's bottom edge.
     expect(Math.abs(now.trayGap - before.trayGap)).toBeLessThanOrEqual(1);
     expect(Math.abs(now.trayTop - (before.trayTop + height - own.height))).toBeLessThanOrEqual(1);
-    await expectFullBleed(page);
+    // No swipe yet: on Chromium its touchend is a tap, which takes the page full screen, and a
+    // full-screen window has no address bar to come and go (nor can Playwright resize it).
+    await expectFullBleed(page, { swipe: false });
   }
+  await expectFullBleed(page);
 });
 
 test('turned to portrait: the rotate picture covers the screen and the app is inert; turned back, full bleed again', async ({ page }) => {

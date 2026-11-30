@@ -67,7 +67,13 @@ export function readFit(page: Page, { primary = [], skip = [] }: AuditOptions = 
       return { name: name(el), box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, primary: primaryEls.has(el) };
     });
 
-    // Text an element clips itself: overflow hidden or clip on an axis, and text of its own.
+    // Text an element clips itself: overflow hidden or clip on an axis, and text of its own. Text
+    // hidden on purpose for screen readers (a 1 px box, or cut away by clip-path or clip, as the
+    // card names on phones) is not clipped text: nobody is meant to see it.
+    const forReaders = (el: Element, cs: CSSStyleDeclaration): boolean => {
+      const r = el.getBoundingClientRect();
+      return r.width <= 1 || r.height <= 1 || (cs.clipPath !== '' && cs.clipPath !== 'none') || (cs.clip !== '' && cs.clip !== 'auto');
+    };
     const clips = [];
     const ui = document.getElementById('ui') ?? document.body;
     for (const el of ui.querySelectorAll('*')) {
@@ -76,7 +82,7 @@ export function readFit(page: Page, { primary = [], skip = [] }: AuditOptions = 
       const cs = getComputedStyle(el);
       const clipX = cs.overflowX === 'hidden' || cs.overflowX === 'clip';
       const clipY = cs.overflowY === 'hidden' || cs.overflowY === 'clip';
-      if (!clipX && !clipY) continue;
+      if ((!clipX && !clipY) || forReaders(el, cs)) continue;
       clips.push({
         name: name(el), clipX, clipY,
         scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
