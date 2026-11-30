@@ -122,22 +122,36 @@ export async function openGame(page: Page, extra = ''): Promise<void> {
 }
 
 /**
- * Waits until the screen is at rest: every animation that ends (a pop, a drop, a slide-in) has
- * ended, so the audit measures the boxes a child sees once the screen has come in, not a frame of
- * its entrance (a button popping in from scale 0.6 is 0.6 of its size for a moment). Animations
- * that loop for ever (a gentle breathe) are left running. Gives up after `timeoutMs`.
+ * Brings the screen to rest, so the audit measures the boxes a child sees once the screen has come
+ * in, never a frame of an animation:
+ * - every animation that ends (a pop, a drop, a slide-in) is waited for (a button popping in from
+ *   scale 0.6 is 0.6 of its size for a moment);
+ * - every animation that loops for ever (the gentle 1.04 breathe on PLAY, START, level PLAY, a
+ *   picked side) is then paused at time 0: in its delay or at its first keyframe, scale 1, so a
+ *   62 px button cannot pass a 64 px rule by being caught mid-breathe. They stay paused.
+ * Throws if the ending animations have not ended after `timeoutMs`, naming them, rather than
+ * measuring mid-animation.
  */
 export async function settle(page: Page, timeoutMs = 5_000): Promise<void> {
-  await page.evaluate(async (ms) => {
+  const late = await page.evaluate(async (ms) => {
     const ending = document.getAnimations().filter((a) => {
       const t = a.effect?.getComputedTiming();
       return t !== undefined && t.iterations !== Infinity && a.playState !== 'finished';
     });
-    await Promise.race([
-      Promise.all(ending.map((a) => a.finished.catch(() => undefined))),
-      new Promise((resolve) => setTimeout(resolve, ms)),
+    const done = await Promise.race([
+      Promise.all(ending.map((a) => a.finished.catch(() => undefined))).then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms)),
     ]);
+    if (!done) {
+      return ending.filter((a) => a.playState !== 'finished' && a.playState !== 'idle')
+        .map((a) => `${(a as CSSAnimation).animationName ?? 'animation'} on ${(a.effect as KeyframeEffect | null)?.target?.className ?? '?'}`);
+    }
+    for (const a of document.getAnimations()) {
+      if (a.effect?.getComputedTiming().iterations === Infinity) { a.pause(); a.currentTime = 0; }
+    }
+    return [];
   }, timeoutMs);
+  if (late.length > 0) throw new Error(`settle: still animating after ${timeoutMs} ms: ${late.join('; ')}`);
   await frames(page, 2);
 }
 
