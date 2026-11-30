@@ -63,6 +63,39 @@ match, and watch the small panel in the bottom-left corner. It refreshes twice a
 Write down fps and scale at the start, in a crowded middle, and during a hero power or a Meteor.
 `/?scene=stress&mix&units=150&fps` is the worst case on purpose.
 
+## Phones
+
+The whole game plays on phones, in landscape, filling the screen. A phone is a touch device with no
+mouse or trackpad whose screen is under 600 CSS px on its short side; it gets `<html data-device="phone">`
+at boot, and every phone difference hangs off that attribute (iPad and desktop are unchanged).
+
+- **Landscape only.** Held upright, the phone shows a picture of a phone turning (no words).
+- **iPhone:** Safari cannot hide its bars for a web page, so the full screen is the Home Screen app.
+  In a Safari tab the game first shows a picture-only guide (Share, "Add to Home Screen", the icon);
+  ▶ plays straight away in the tab, and the full-screen button on the Title opens the guide again.
+  Opened from the Home Screen icon, the game fills the screen.
+- **Android:** the first tap asks Chrome for full screen and locks landscape. Leaving full screen
+  (the back gesture) leaves the game playable; the next tap asks again.
+- **Low quality by default** on a phone (Settings can change it); the render scale may drop to 0.5
+  (0.6 elsewhere) when frames are slow.
+- **Phone HUD:** one top strip (energy, both bases, clock, 2X, Pause), cards in one row (64 px, 52 at
+  the smallest size with nine or ten cards), the hero and spells in a column on the player's side,
+  and a camera fitted between them. Tall units on the back lane (the bosses) reach up behind the strip.
+
+How it is checked:
+
+| Command | What it does |
+|---------|--------------|
+| `npx playwright test --project=phone-chromium` | The phone e2e (`e2e/phone/**` and `e2e/touch.spec.ts`): a Pixel 7 in landscape, plus 667x375 and 932x430 pages with notch insets. Every screen is fit-audited (64 px kid targets, 44 px floor, nothing outside the gutters, no scroll) |
+| `PHONE_WEBKIT=1 npx playwright test --project=phone-webkit` | The same on Playwright's WebKit as an iPhone SE. Opt-in: it cannot launch on every Mac |
+| `node tools/shots.mjs --phone` | Every phone screenshot (`phone-<screen>-<size>`: 667, 844 and 932 wide, the last two with notch insets; the install guide, the rotate picture, the bosses on the back lane, a 360-tall Android). Name one to take only it, e.g. `node tools/shots.mjs phone-battle-plants-667` |
+| `node tools/perf.mjs --phone` | The phone speed proxy: 667x375 and 932x430, pixel ratio 2, a phone page on Low, the CPU slowed 4x (`novsync-cpu4x`), the render scale adapting. Budget p95 ≤ 33.3 ms (30 fps) and no frame over 100 ms after 3 s. Writes `artifacts/perf-phone.json`. `--scenes=mix-150,titan,belt-p1-5,free-w20,map` |
+
+What only a real phone proves (the hands-on check): Add to Home Screen and the full screen on an
+iPhone, Chrome's full screen and the orientation lock on Android, the notch, the speed (`?fps`, as on
+the iPad above), heat after a 10-minute battle, sound with the silent switch, and long press, pinch and
+the back gesture doing nothing harmful. The Mac numbers are not a phone.
+
 ## What is in the game
 
 Lukas plays the plants, Toby the zombies. Each side has ten cards (price in energy), a hero power

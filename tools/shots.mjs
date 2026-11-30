@@ -10,6 +10,11 @@
 // for a scenario that lists `frames`. Exits non-zero on any page error or if the 3D canvas
 // came out as one flat colour. `LVT_PORT=<port>` runs the dev server on another port, for a
 // second checkout whose server must not clash with this one's.
+//
+// Phone scenarios (plan Task 16, `device: 'phone'`) are named `phone-<screen>-<size>` (667, 844,
+// 932; see phoneShots). They run only when named or with `--phone` (all of them), never in the
+// default run, which is what it always was. A phone scenario's page is the phone of
+// tools/phone-context.mjs at pixel ratio 2, with its notch insets.
 import { spawn, spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -19,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 // The unit lists live in one place, shared with the registry and the tests (Node strips its types).
 import { FIRST_PLANTS, PLANTS as ALL_PLANTS, RAISED, ZOMBIES as FIELDED_ZOMBIES } from '../src/render/models/roster.ts';
+import { PHONE_SIZES, preparePhonePage, shotPageOptions } from './phone-context.mjs';
 
 /** The three plants of the first level, which the first plant lawn shots stand on the lawn. */
 const PLANTS = [...FIRST_PLANTS];
@@ -55,6 +61,9 @@ const RAISED_ZOMBIES = [...RAISED];
  *   name: string,
  *   url: string,
  *   viewport?: { width: number, height: number },
+ *   device?: 'phone',
+ *   iphone?: boolean,
+ *   insets?: { t: number, r: number, b: number, l: number } | null,
  *   steps?: (page: import('playwright').Page) => Promise<void>,
  *   frames?: { suffix: string, run: (page: import('playwright').Page) => Promise<void> }[],
  * }[]}
@@ -1334,7 +1343,8 @@ function nextFrames(page, count) {
 }
 
 async function shoot(scenario) {
-  const page = await browser.newPage({ viewport: scenario.viewport ?? DEFAULT_VIEWPORT, deviceScaleFactor: 1 });
+  const page = await browser.newPage(shotPageOptions(scenario, DEFAULT_VIEWPORT));
+  if (scenario.device === 'phone') await preparePhonePage(page, { iphone: scenario.iphone === true, insets: scenario.insets ?? null });
   const problems = [];
   page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
   page.on('console', (msg) => {
@@ -1380,7 +1390,9 @@ async function main() {
     });
     return run.status ?? 1;
   }
-  const chosen = names.length ? names.map((n) => SCENARIOS.find((s) => s.name === n) ?? n) : SCENARIOS;
+  const chosen = names.length
+    ? names.map((n) => SCENARIOS.find((s) => s.name === n) ?? n)
+    : SCENARIOS.filter((s) => (args.includes('--phone') ? s.device === 'phone' : s.device !== 'phone'));
   const unknown = chosen.filter((s) => typeof s === 'string');
   if (unknown.length) {
     console.error(`Unknown scenario: ${unknown.join(', ')}. Known: ${SCENARIOS.map((s) => s.name).join(', ')}`);
@@ -1398,6 +1410,8 @@ async function main() {
   }
   return ok ? 0 : 1;
 }
+
+SCENARIOS.push(...phoneShots());
 
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
   process.once(signal, async () => {
@@ -1844,4 +1858,295 @@ function adventureShots() {
       await steps(page);
     },
   })));
+}
+
+// ---- Phones (plan Task 16): `phone-<screen>-<size>`, run with `--phone` or by name ----
+
+/** A finger's tap on the first match, wherever it sits (setting up only: the fit is the e2e phone specs'). */
+function tapOn(page, selector) {
+  return page.locator(selector).first().dispatchEvent('click');
+}
+
+/**
+ * Lukas on the fake cloud with every level of both sides open (worlds 2–5 shown, with their lessons
+ * when `lessons`) and every lesson learnt except `teach`, on Home (as e2e/phone/battle.spec.ts).
+ */
+async function phonePlayer(page, teach = [], lessons = false) {
+  await page.evaluate(() => window.__lvt.portraits);
+  await page.evaluate(async ([keep, withLessons]) => {
+    const lvt = window.__lvt;
+    lvt.previewWorlds(true, [2, 3, 4, 5], withLessons);
+    const r = await lvt.players.create('Lukas', 'peashooter', '123', 'p01');
+    if (typeof r !== 'object') throw new Error(`create: ${r}`);
+    const all = lvt.levels;
+    const stars = (l) => Object.fromEntries(all.filter((d) => d.id.startsWith(l)).map((d) => [d.id, 2]));
+    lvt.players.update((s) => ({
+      ...s,
+      coins: 1250,
+      plants: { stars: stars('p'), unlocked: ['potatoMine', 'kernelPult', 'mangoPult', 'avocadoBunker', 'torchwood', 'cherryBomber', 'pumpkinSquash'] },
+      zombies: { stars: stars('z'), unlocked: ['desertZombie', 'skeletonArcher', 'hotTopic', 'cowboyZombie', 'necromancer', 'tridentZombie', 'brainRot'] },
+      teached: all.flatMap((d) => (d.teaches ?? []).map((t) => t.id)).filter((id) => !keep.includes(id) && !(withLessons && /^[pz][2345]-/.test(id))),
+    }));
+    lvt.go({ name: 'home' });
+  }, [teach, lessons]);
+  await settleUi(page);
+}
+
+/** From Home, level `id` from its card; with `live`, waits for the fight (READY and FIGHT! gone). */
+async function phoneLevel(page, id, live = true) {
+  await tapOn(page, '[data-home="play"]');
+  await tapOn(page, '[data-play="adventure"]');
+  await tapOn(page, `[data-side="${id.startsWith('p') ? 'plants' : 'zombies'}"]`);
+  await page.waitForSelector('[data-screen="map"]');
+  for (let i = 0; i < 5; i++) {
+    const at = await page.getAttribute('[data-screen="map"]', 'data-world');
+    if (at === id[1]) break;
+    await tapOn(page, Number(at) > Number(id[1]) ? '[data-action="world-prev"]' : '[data-action="world-next"]');
+    await page.waitForTimeout(400);
+  }
+  await tapOn(page, `[data-stone="${id}"]`);
+  await page.waitForSelector(`[data-screen="level-card"][data-level="${id}"]`);
+  await tapOn(page, '[data-action="start-level"]');
+  if (!live) return;
+  await page.waitForFunction(() => window.__lvt.session?.live === true, null, { timeout: 60_000 });
+  await page.waitForSelector('[data-banner]', { state: 'detached', timeout: 30_000 });
+}
+
+/** On `seconds`, both bases (and a boss, at 60%) kept whole, nobody dying: a shot, not a match. */
+async function phoneOn(page, seconds) {
+  await page.evaluate((sec) => {
+    const lvt = window.__lvt;
+    const s = lvt.session.controller.match.state;
+    for (let t = 0; t < sec * 30; t++) {
+      s.baseHp.plants = s.baseMaxHp.plants;
+      s.baseHp.zombies = s.baseMaxHp.zombies;
+      for (const u of s.units) u.hp = Math.max(u.hp, u.maxHp * 0.6);
+      lvt.fastForward(1);
+    }
+  }, seconds);
+  await nextFrames(page, 10);
+}
+
+/** The player's side fills: plants on lanes 0–4, columns 0–4; zombies, one of each card down the lanes. */
+async function phoneCrowd(page) {
+  await page.evaluate(() => {
+    const lvt = window.__lvt;
+    const c = lvt.session.controller;
+    const s = c.match.state;
+    const side = c.playerFaction;
+    const cards = s.config.cards[side];
+    const cols = side === 'plants' ? [0, 1, 2, 3, 4] : [9];
+    let i = 0;
+    for (const col of cols) {
+      for (let lane = 0; lane < 5; lane++, i++) {
+        const card = cards[i % cards.length];
+        s.players[side].energy = 5000;
+        for (let t = 0; t < 400 && (s.players[side].recharge[card] ?? 0) > 0; t++) lvt.fastForward(1);
+        c.select(card);
+        c.click({ lane, col }, null);
+        lvt.fastForward(side === 'plants' ? 1 : 20);
+      }
+    }
+    c.select(null);
+  });
+}
+
+/** Lets a spell's or a wave's announcement (it plays in real time) pass. */
+async function bannersGone(page) {
+  await page.waitForTimeout(2600);
+  await nextFrames(page, 4);
+}
+
+/** Plays on until the boss stands on the lawn, then sets it on lane `lane` (0 is the back lane, under the strip). */
+async function bossOnLane(page, key, lane) {
+  return page.evaluate(([k, l]) => {
+    const lvt = window.__lvt;
+    const s = lvt.session.controller.match.state;
+    for (let t = 0; t < 30 * 120 && !s.units.some((u) => u.key === k); t++) {
+      s.baseHp.plants = s.baseMaxHp.plants;
+      lvt.fastForward(1);
+    }
+    const boss = s.units.find((u) => u.key === k);
+    if (!boss) throw new Error(`${k} never came`);
+    if (l !== null) boss.lane = l;
+    for (let t = 0; t < 30 * 4; t++) { s.baseHp.plants = s.baseMaxHp.plants; boss.hp = Math.max(boss.hp, boss.maxHp * 0.6); lvt.fastForward(1); }
+    return { lane: boss.lane, x: boss.x };
+  }, [key, lane]);
+}
+
+/** Plays on until the player's hero is ready, both bases kept whole (as e2e/phone/battle.spec.ts). */
+async function phoneHeroReady(page) {
+  await page.evaluate(() => {
+    const lvt = window.__lvt;
+    const ctl = lvt.session.controller;
+    const s = ctl.match.state;
+    for (let i = 0; i < 120 && !ctl.hud.hero.value.ready; i++) {
+      lvt.fastForward(30);
+      s.baseHp.plants = s.baseMaxHp.plants;
+      s.baseHp.zombies = s.baseMaxHp.zombies;
+    }
+  });
+}
+
+/** Logs where a picked hero's outline is drawn against the strip's bottom (Task 11 review M3). */
+async function logPickedHero(page, name) {
+  const m = await page.evaluate(() => {
+    const el = document.querySelector('[data-hero]');
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    const out = cs.outlineStyle === 'none' ? 0 : parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
+    const strip = Math.max(...[...document.querySelectorAll('[data-hud="energy"], [data-hud="pause"], [data-hud="base-plants"], [data-hud="base-zombies"]')]
+      .map((e) => e.getBoundingClientRect().bottom));
+    const gutterTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter-top')) || 0;
+    return { picked: el.classList.contains('is-selected'), outlineTop: +(r.top - out).toFixed(1), heroTop: +r.top.toFixed(1), stripItemsBottom: +strip.toFixed(1), stripBand: gutterTop + 44 };
+  });
+  console.log(`[${name}] picked hero: ${JSON.stringify(m)}`);
+}
+
+/**
+ * Every phone shot of spec §6.5 and plan Task 16 at 667x375, 844x390 and 932x430 (notch insets):
+ * the menus, the players' screens, the map, Marketplace, Almanac and Leaderboard (each the iPad
+ * scenario of the same name, on a phone), the battles with full hands, the bosses, the belt, Free
+ * Play, a lesson pan, Pause, the results, the endings, the install guide; then the rotate picture
+ * (portrait), a tall boss on the back lane (the look cost of the phone camera box, Task 9) and the
+ * picked hero on a 360-tall Android phone (Task 11 review M3).
+ */
+function phoneShots() {
+  const like = (base) => {
+    const found = SCENARIOS.find((s) => s.name === base);
+    if (!found) throw new Error(`phoneShots: no scenario ${base}`);
+    return found.steps;
+  };
+  const same = [
+    ['title', 'title'], ['settings', 'settings'], ['sidepick', 'sidepick'],
+    ['players-first', 'players-first-ipad'], ['players-full', 'players-full-ipad'], ['pinpad', 'pinpad-ipad'],
+    ['create-picture', 'create-picture-ipad'], ['create-name', 'create-name-ipad'], ['grownup-list', 'grownup-list-ipad'],
+    ['home', 'home-ipad'], ['play-menu', 'play-menu-ipad'], ['play-side', 'play-side-ipad'],
+    ['map', 'map-midway-ipad'], ['map-zombies', 'map-zombies-ipad'], ['level-card-boss', 'level-card-boss-ipad'],
+    ['level-result-win', 'level-result-3stars-ipad'], ['level-result-lost', 'level-result-lost-ipad'],
+    ['tutorial-card', 'tutorial-card-ipad'], ['freeplay-wave', 'freeplay-survive-ipad'], ['freeplay-banner', 'freeplay-wave-banner-ipad'],
+    ['freeplay-result', 'freeplay-result-best-ipad'], ['board', 'board-ipad'], ['market', 'market-ipad'], ['almanac', 'almanac-ipad'],
+    ['result-quick', 'result-coins-ipad'],
+  ].map(([name, base]) => [name, like(base)]);
+  const own = [
+    // Full hands (ten cards) mid-fight, the player's side filled.
+    ['battle-plants', async (page) => { await phonePlayer(page); await phoneLevel(page, 'p5-2'); await phoneCrowd(page); await phoneOn(page, 20); await bannersGone(page); }],
+    ['battle-zombies', async (page) => { await phonePlayer(page); await phoneLevel(page, 'z5-2'); await phoneCrowd(page); await phoneOn(page, 12); await bannersGone(page); }],
+    // The Titan's entrance card, then the Titan mid-fight (wave bar and boss bar under the strip).
+    ['boss-titan-intro', async (page) => {
+      await phonePlayer(page);
+      await phoneLevel(page, 'p1-8', false);
+      await page.waitForSelector('[data-hud="boss-intro"]', { timeout: 30_000 });
+      await page.waitForTimeout(900);
+    }],
+    ['boss-titan', async (page) => { await phonePlayer(page); await phoneLevel(page, 'p1-8'); await phoneCrowd(page); await bossOnLane(page, 'brainTitan', null); await nextFrames(page, 6); }],
+    // The Zombie King over its lava, ten cards in hand.
+    ['boss-king', async (page) => { await phonePlayer(page); await phoneLevel(page, 'p5-8'); await phoneCrowd(page); await bossOnLane(page, 'zombieKing', null); await nextFrames(page, 6); }],
+    // The belt level p1-5 at 22 s, a belt card picked.
+    ['belt', async (page) => {
+      await phonePlayer(page);
+      await phoneLevel(page, 'p1-5');
+      await phoneOn(page, 22);
+      await tapOn(page, '[data-belt][data-slot="1"]');
+      await settleUi(page);
+    }],
+    // A lesson pan: p2-1 with its lesson not yet learnt (the twist tiles shown).
+    ['lesson-pan', async (page) => {
+      await phonePlayer(page, [], true);
+      await phoneLevel(page, 'p2-1', false);
+      await page.waitForSelector('[data-twist]', { timeout: 30_000 });
+      await page.waitForTimeout(1200);
+    }],
+    ['pause', async (page) => {
+      await phonePlayer(page);
+      await phoneLevel(page, 'p1-4');
+      await tapOn(page, '[data-hud="pause"]');
+      await page.waitForSelector('[data-screen="pause"]');
+      await settleUi(page);
+    }],
+    // The endings, replayed from the trophy on a finished campaign's map (as e2e/phone/adventure.spec.ts).
+    ...['plants', 'zombies'].map((side) => [`ending-${side}`, async (page) => {
+      await phonePlayer(page);
+      await tapOn(page, '[data-home="play"]');
+      await tapOn(page, '[data-play="adventure"]');
+      await tapOn(page, `[data-side="${side}"]`);
+      await page.waitForSelector('[data-screen="map"]');
+      for (let i = 0; i < 5 && (await page.getAttribute('[data-screen="map"]', 'data-world')) !== '5'; i++) {
+        await tapOn(page, '[data-action="world-next"]');
+        await page.waitForTimeout(400);
+      }
+      await page.waitForSelector(`[data-action="trophy"][data-trophy="${side}"]`);
+      await page.waitForTimeout(600);
+      await tapOn(page, `[data-action="trophy"][data-trophy="${side}"]`);
+      await page.waitForSelector(side === 'plants' ? '.ending.is-frame' : '.ending.is-flag', { timeout: 20_000 });
+      await settleUi(page);
+    }]),
+  ];
+  const sized = PHONE_SIZES.flatMap((size) => [...same, ...own].map(([name, steps]) => ({
+    name: `phone-${name}-${size.name}`,
+    url: '/?cloud=fake',
+    device: 'phone',
+    viewport: { width: size.width, height: size.height },
+    insets: size.insets,
+    steps,
+  })));
+  // The install guide: an iPhone browser tab (iPhone Safari's user agent, no element full screen).
+  const install = PHONE_SIZES.map((size) => ({
+    name: `phone-install-${size.name}`,
+    url: '/?cloud=fake',
+    device: 'phone',
+    iphone: true,
+    viewport: { width: size.width, height: size.height },
+    insets: size.insets,
+    steps: async (page) => {
+      await page.waitForSelector('[data-screen="install"]');
+      await settleUi(page);
+    },
+  }));
+  // The turn-your-phone picture: the phone held upright.
+  const rotate = [[375, 667], [390, 844]].map(([width, height]) => ({
+    name: `phone-rotate-${width}x${height}`,
+    url: '/?cloud=fake',
+    device: 'phone',
+    viewport: { width, height },
+    steps: async (page) => {
+      await page.waitForSelector('[data-screen="rotate"]', { state: 'visible' });
+      await settleUi(page);
+    },
+  }));
+  // Michal's look (Task 9's accepted cost): the tallest units, the bosses, on the back lane (lane 0),
+  // whose heads reach up behind the top strip on a phone.
+  const tall = PHONE_SIZES.flatMap((size) => [
+    ['titan', 'p1-8', 'brainTitan'], ['king', 'p5-8', 'zombieKing'],
+  ].map(([name, id, key]) => ({
+    name: `phone-giant-back-${name}-${size.name}`,
+    url: '/?cloud=fake',
+    device: 'phone',
+    viewport: { width: size.width, height: size.height },
+    insets: size.insets,
+    steps: async (page) => {
+      await phonePlayer(page);
+      await phoneLevel(page, id);
+      await phoneCrowd(page);
+      console.log(`[phone-giant-back-${name}-${size.name}] ${key} at ${JSON.stringify(await bossOnLane(page, key, 0))}`);
+      await nextFrames(page, 6);
+    },
+  })));
+  // Task 11 review M3: a 360-tall Android phone (780x360, 800x360): the picked hero against the strip.
+  const short = [[780, 360], [800, 360]].flatMap(([width, height]) => ['plants', 'zombies'].map((side) => ({
+    name: `phone-hero-picked-${side}-${width}x${height}`,
+    url: `/?cloud=fake&scene=battle&side=${side}`,
+    device: 'phone',
+    viewport: { width, height },
+    steps: async (page) => {
+      await page.waitForFunction(() => window.__lvt.session?.live === true, null, { timeout: 30_000 });
+      await page.evaluate(() => window.__lvt.portraits);
+      await phoneHeroReady(page);
+      await page.locator('[data-hero]').tap();
+      await page.waitForSelector('[data-hero].is-selected');
+      await settleUi(page);
+      await logPickedHero(page, `phone-hero-picked-${side}-${width}x${height}`);
+    },
+  })));
+  return [...sized, ...install, ...rotate, ...tall, ...short];
 }

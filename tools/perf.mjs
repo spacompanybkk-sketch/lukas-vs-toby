@@ -53,6 +53,16 @@
 //   --dpr=2                                 only these device scales (default: 1,2)
 //   --adaptive                              let the render scale adapt as in the game (default:
 //                                           held at 1, the resolution the budget is set for)
+//   --phone                                 the phone proxy (spec Ruling 19, plan Task 16): a phone page
+//                                           (tools/phone-context.mjs: touch, isMobile, data-device="phone")
+//                                           at 667x375 and at 932x430 with notch insets, DPR 2, quality Low
+//                                           through the settings storage, mode novsync-cpu4x (unless
+//                                           --modes), the render scale adapting as on a phone (its 0.5
+//                                           floor; the lowest scale seen is reported), no portrait timing.
+//                                           Budget: p95 <= 33.3 ms and worst <= 100 ms (after the 3 s
+//                                           warm-up). Writes artifacts/perf-phone.json. The M3 is not a phone.
+//   --scenes=belt-p1-5                      the real game: the plants' belt level p1-5, every belt card
+//                                           planted as it comes, at 60 s, opt-in
 // It reports; it never fails the build. It warns loudly if the GPU is software or the window is
 // hidden or unfocused, because then the numbers mean nothing.
 import { spawn, spawnSync } from 'node:child_process';
@@ -62,6 +72,7 @@ import { availableParallelism, loadavg } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { phoneContextOptions, preparePhonePage } from './phone-context.mjs';
 
 const ROOT = realpathSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const PORT = Number(process.env.LVT_PERF_PORT) || 5315;
@@ -76,6 +87,8 @@ const SCENES = [
   { name: 'free-w20', query: '', setup: 'free20' },
   { name: 'map', query: '', setup: 'map' },
   { name: 'map-zombies', query: '', setup: 'mapZombies', optIn: true },
+  // Plan Task 16 (opt-in): the plants' belt level, its belt cards planted as they come.
+  { name: 'belt-p1-5', query: '', setup: 'beltLevel', optIn: true },
   // Step 2 (opt-in): the Moon Howler's fight (its boss demo) in the Meadow's fog with fireflies.
   { name: 'howler', query: 'scene=boss-demo&boss=moonHowler&seed=1', setup: 'howler', optIn: true },
   // Step 2, Tundra (opt-in): the Frost Melon's fight (its boss demo) on the Tundra's ice under the snow.
@@ -389,6 +402,30 @@ const GAME_SETUPS = {
       return { units: s.units.length, zombies: s.units.filter((u) => u.faction === 'zombies').length, plants: s.units.filter((u) => u.faction === 'plants').length, projectiles: s.projectiles.length, ice: s.config.lawn.ice?.lanes ?? null };
     });
   },
+  /** p1-5 at 60 s: every belt card planted as it comes (columns 0–4 down the lanes), nobody dying. */
+  async beltLevel(page) {
+    await this.login(page);
+    await this.level(page, 'plants', 'p1-5');
+    await this.hold(page);
+    await page.evaluate(() => {
+      const lvt = window.__lvt;
+      const c = lvt.session.controller;
+      const s = c.match.state;
+      let sent = 0;
+      for (let t = 0; t < 30 * 60; t += 5) {
+        lvt.fastForward(5);
+        lvt.keepAlive();
+        if (s.belt.length > 0 && sent < 25) {
+          c.match.step([{ type: 'belt', faction: 'plants', slot: 0, lane: sent % 5, col: Math.floor(sent / 5) % 5 }]);
+          sent += 1;
+        }
+      }
+    });
+    return page.evaluate(() => {
+      const s = window.__lvt.session.controller.match.state;
+      return { units: s.units.length, plants: s.units.filter((u) => u.faction === 'plants').length, zombies: s.units.filter((u) => u.faction === 'zombies').length, belt: s.belt.length, projectiles: s.projectiles.length };
+    });
+  },
   /** The Howler demo moved on to 20 s (its pups, Brain Eaters, the garden firing), then left to play live. */
   async howler(page) {
     return page.evaluate(() => {
@@ -511,7 +548,17 @@ const args = process.argv.slice(2);
 const listArg = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1].split(',');
 const IPAD_NOTE = 'iPad speed is UNPROVEN: nothing here ran on an iPad. These numbers are a MacBook Air M3 in Chromium. '
   + 'Measure on the kids\' iPad in Safari with ?fps (see the README).';
-const SCALE_FACTORS = (listArg('dpr') ?? ['1', '2']).map(Number);
+const PHONE = args.includes('--phone');
+const PHONE_NOTE = 'A phone is UNPROVEN here: these are a MacBook Air M3 in Chromium, its CPU slowed 4x, posing as a phone. '
+  + 'The M3 is not a phone. Measure on the real phones with ?fps (spec §12.3, the hands-on gate).';
+/** The phone proxy's sizes (spec Ruling 19): the smallest, and the biggest with its notch. */
+const PHONE_VIEWPORTS = [
+  { name: '667x375', width: 667, height: 375, insets: null },
+  { name: '932x430', width: 932, height: 430, insets: { t: 0, r: 59, b: 21, l: 59 } },
+];
+/** The phone budget (spec Ruling 19): 30 fps at p95, and no frame over 100 ms after the warm-up. */
+const PHONE_BUDGET = { p95Ms: 33.3, worstMs: 100 };
+const SCALE_FACTORS = (listArg('dpr') ?? (PHONE ? ['2'] : ['1', '2'])).map(Number);
 const MODES = [
   { name: 'vsync', args: [], throttle: 1 },
   { name: 'novsync', args: ['--disable-gpu-vsync', '--disable-frame-rate-limit'], throttle: 1 },
@@ -609,10 +656,12 @@ function measure(page, warmUpMs, intervals, finishFrames, pinScale) {
     const times = [];
     let last = performance.now();
     const began = last;
+    let lowestScale = lvt.renderer.stats.scale;
     await new Promise((resolve) => {
       const tick = (now) => {
         times.push(now - last);
         last = now;
+        lowestScale = Math.min(lowestScale, lvt.renderer.stats.scale);
         // At most 10 s, so a slow machine cannot hold the browser lock for long.
         if (times.length < count && now - began < 10_000) requestAnimationFrame(tick);
         else resolve();
@@ -659,6 +708,7 @@ function measure(page, warmUpMs, intervals, finishFrames, pinScale) {
       drawFinishedMedianMs: median(bounded),
       drawFinishedP95Ms: high(bounded, 0.95),
       renderScale: lvt.renderer.stats.scale,
+      renderScaleLowest: lowestScale,
       drawCallsPerFrame: calls,
       trianglesPerFrame: triangles,
       unitsAlive: lvt.stress?.count ?? lvt.session?.controller.match.state.units.length ?? null,
@@ -694,21 +744,32 @@ async function portraitWarmUp() {
 }
 
 async function main() {
-  console.log(`\n!!!!!! ${IPAD_NOTE} !!!!!!\n`);
+  const note = PHONE ? PHONE_NOTE : IPAD_NOTE;
+  console.log(`\n!!!!!! ${note} !!!!!!\n`);
   await startServer();
-  const wantModes = listArg('modes');
+  const wantModes = listArg('modes') ?? (PHONE ? ['novsync-cpu4x'] : undefined);
   const wantScenes = listArg('scenes');
   const scenes = SCENES.filter((s) => (wantScenes ? wantScenes.includes(s.name) : !s.optIn));
-  const portraits = args.includes('--no-portraits') ? [] : await portraitWarmUp();
+  const portraits = args.includes('--no-portraits') || PHONE ? [] : await portraitWarmUp();
+  // A phone's render scale adapts as in the game (its 0.5 floor is part of what is measured).
+  const pinScale = !args.includes('--adaptive') && !PHONE;
+  const viewports = PHONE ? PHONE_VIEWPORTS : [{ name: '1440x900', width: 1440, height: 900, insets: null }];
   const modes = [];
   for (const mode of MODES.filter((m) => !wantModes || wantModes.includes(m.name))) {
     browser = await chromium.launch({ headless: false, args: [...GPU_ARGS, ...mode.args], handleSIGINT: false, handleSIGTERM: false });
     const results = [];
     for (const deviceScaleFactor of SCALE_FACTORS) {
-      for (const scene of scenes) {
-        const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor });
+      for (const viewport of viewports) for (const scene of scenes) {
+        const context = await browser.newContext(PHONE
+          ? { ...phoneContextOptions(viewport), deviceScaleFactor }
+          : { viewport: { width: 1440, height: 900 }, deviceScaleFactor });
         await context.addInitScript(WRAP_RAF);
+        if (PHONE) {
+          // Quality Low through the settings storage, as a phone's first start has it.
+          await context.addInitScript(() => localStorage.setItem('lvt2_settings', JSON.stringify({ quality: 'low' })));
+        }
         const page = await context.newPage();
+        if (PHONE) await preparePhonePage(page, { insets: viewport.insets });
         const errors = [];
         page.on('pageerror', (e) => errors.push(e.message));
         page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -716,14 +777,19 @@ async function main() {
           const cdp = await context.newCDPSession(page);
           await cdp.send('Emulation.setCPUThrottlingRate', { rate: mode.throttle });
         }
-        await page.goto(`${ORIGIN}/?debug&cloud=fake${scene.query ? `&${scene.query}` : ''}`);
+        // The stress scenes read their quality from the address, not the settings: Low on a phone.
+        const query = PHONE && scene.query.startsWith('scene=stress') ? `${scene.query}&quality=low` : scene.query;
+        await page.goto(`${ORIGIN}/?debug&cloud=fake${query ? `&${query}` : ''}`);
         let setup = null;
         if (scene.setup) {
           await page.evaluate(() => window.__lvt.ready);
           setup = await GAME_SETUPS[scene.setup](page);
           console.log(`${scene.name} set up: ${JSON.stringify(setup)}`);
         }
-        const stats = await measure(page, WARM_UP_MS, INTERVALS, FINISH_FRAMES, !args.includes('--adaptive'));
+        const stats = await measure(page, WARM_UP_MS, INTERVALS, FINISH_FRAMES, pinScale);
+        // What the page drew with: its device class and the renderer's own quality (not what was asked for).
+        const device = await page.evaluate(() => ({ device: document.documentElement.dataset.device ?? null, quality: window.__lvt.renderer.quality ?? null }));
+        if (PHONE && (device.device !== 'phone' || device.quality !== 'low')) throw new Error(`not a phone on Low: ${JSON.stringify(device)}`);
         stats.contents = stats.contents ?? setup;
         const renderer = await page.evaluate(() => {
           const gl = document.createElement('canvas').getContext('webgl2');
@@ -735,14 +801,14 @@ async function main() {
         const load = loadavg()[0];
         if (load > availableParallelism()) warnings.push(`MACHINE BUSY (load average ${load.toFixed(0)} on ${availableParallelism()} cores): other work is competing for the CPU and GPU, so these times are too high`);
         if (!stats.windowVisible) warnings.push('WINDOW NOT VISIBLE OR NOT FOCUSED: the browser may be throttling frames');
-        const row = { mode: mode.name, cpuThrottle: mode.throttle, scene: scene.name, deviceScaleFactor, renderer, loadAverage: load, ...stats, warnings, errors };
+        const row = { mode: mode.name, cpuThrottle: mode.throttle, scene: scene.name, viewport: viewport.name, deviceScaleFactor, ...device, renderer, loadAverage: load, ...stats, warnings, errors };
         results.push(row);
         for (const w of warnings) console.log(`\n!!!!!! WARNING: ${w} !!!!!!\n`);
         const ms = (v) => v.toFixed(1).padStart(5);
         console.log(
-          `${mode.name.padEnd(13)} ${scene.name.padEnd(16)} dpr ${deviceScaleFactor}  interval median ${ms(row.medianMs)} p95 ${ms(row.p95Ms)} worst ${ms(row.worstMs)} ms (at ${row.worstAtMs} ms, ${row.over50} over 50)  `
+          `${mode.name.padEnd(13)} ${scene.name.padEnd(16)} ${PHONE ? `${viewport.name} ` : ''}dpr ${deviceScaleFactor}  interval median ${ms(row.medianMs)} p95 ${ms(row.p95Ms)} worst ${ms(row.worstMs)} ms (at ${row.worstAtMs} ms, ${row.over50} over 50)  `
           + `frame cb ${ms(row.frameCallbackMedianMs)}  draw cpu ${ms(row.drawCpuMedianMs)}  draw+finish ${ms(row.drawFinishedMedianMs)} (p95 ${ms(row.drawFinishedP95Ms)})  `
-          + `scale ${row.renderScale.toFixed(2)}  calls ${row.drawCallsPerFrame}  tris ${row.trianglesPerFrame}  load ${load.toFixed(1)}${errors.length ? `  ERRORS: ${errors.join(' | ')}` : ''}`,
+          + `scale ${row.renderScale.toFixed(2)} (lowest ${row.renderScaleLowest.toFixed(2)})  calls ${row.drawCallsPerFrame}  tris ${row.trianglesPerFrame}  load ${load.toFixed(1)}${errors.length ? `  ERRORS: ${errors.join(' | ')}` : ''}`,
         );
         await context.close();
       }
@@ -752,6 +818,7 @@ async function main() {
     browser = null;
   }
   await mkdir(path.join(ROOT, 'artifacts'), { recursive: true });
+  if (PHONE) return phoneVerdict(modes);
   // The verdict: the unthrottled frame cost against the budget. It is only a verdict when the
   // run can be trusted: the machine was not busy, and the frame was drawn at full resolution
   // (the scale pinned at 1, unless --adaptive); otherwise the line says UNRELIABLE and why.
@@ -779,6 +846,30 @@ async function main() {
   }, null, 2)}\n`);
   console.log('Wrote artifacts/perf.json');
   console.log(`\n!!!!!! ${IPAD_NOTE} !!!!!!\n`);
+}
+
+/** The phone proxy's verdict (spec Ruling 19): each novsync-cpu4x row against p95 <= 33.3 ms and worst <= 100 ms. */
+async function phoneVerdict(modes) {
+  const verdict = [];
+  const proxy = modes.find((m) => m.mode === 'novsync-cpu4x');
+  if (proxy === undefined) console.log('BUDGET not judged: the phone budget is measured in the novsync-cpu4x mode, which was not among --modes');
+  for (const row of proxy?.results ?? []) {
+    const ok = row.p95Ms <= PHONE_BUDGET.p95Ms && row.worstMs <= PHONE_BUDGET.worstMs;
+    const doubts = [];
+    if (row.warnings.some((w) => w.startsWith('MACHINE BUSY'))) doubts.push('machine busy');
+    if (row.warnings.some((w) => w.startsWith('SOFTWARE RENDERER'))) doubts.push('software renderer');
+    if (!row.windowVisible) doubts.push('window not visible');
+    const reliable = doubts.length === 0;
+    verdict.push({ scene: row.scene, viewport: row.viewport, p95Ms: row.p95Ms, worstMs: row.worstMs, medianMs: row.medianMs, renderScale: row.renderScale, renderScaleLowest: row.renderScaleLowest, ok: reliable ? ok : null, doubts });
+    const word = !reliable ? 'UNRELIABLE' : ok ? 'OK' : 'MISS';
+    console.log(`PHONE BUDGET ${word.padEnd(10)} ${row.scene.padEnd(12)} ${row.viewport}: p95 ${row.p95Ms.toFixed(1)} ms (budget ${PHONE_BUDGET.p95Ms}), worst ${row.worstMs.toFixed(1)} ms (budget ${PHONE_BUDGET.worstMs}), median ${row.medianMs.toFixed(1)} ms`
+      + `  scale ${row.renderScale.toFixed(2)} (lowest ${row.renderScaleLowest.toFixed(2)})` + (reliable ? '' : `  (${doubts.join('; ')})`));
+  }
+  await writeFile(path.join(ROOT, 'artifacts', 'perf-phone.json'), `${JSON.stringify({
+    at: new Date().toISOString(), viewports: PHONE_VIEWPORTS, deviceScaleFactors: SCALE_FACTORS, quality: 'low', phone: PHONE_NOTE, budget: PHONE_BUDGET, verdict, modes,
+  }, null, 2)}\n`);
+  console.log('Wrote artifacts/perf-phone.json');
+  console.log(`\n!!!!!! ${PHONE_NOTE} !!!!!!\n`);
 }
 
 main()
