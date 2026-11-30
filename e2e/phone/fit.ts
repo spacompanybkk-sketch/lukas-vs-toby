@@ -109,17 +109,32 @@ export function readFit(page: Page, options: AuditOptions = {}): Promise<FitRead
       const v = { left: Math.max(box.left, clip.left), top: Math.max(box.top, clip.top), right: Math.min(box.right, clip.right), bottom: Math.min(box.bottom, clip.bottom) };
       return { box, visible: v.right - v.left > 0.5 && v.bottom - v.top > 0.5 ? v : null, clippedBy };
     };
-    /** The boxes of the lines of `el`'s own non-empty text nodes (a Range each), not its element box. */
+    /**
+     * The line boxes of `el`'s own non-empty text nodes: a Range's client rects, each cut down
+     * about its middle to the computed line-height when that is smaller (I5; the font's box is
+     * ascent + descent, taller than a line-height:1 line). Duplicates `lineBoxes` in rules.ts,
+     * because this runs inside page.evaluate.
+     */
+    const lineHeightOf = (el: Element): number | null => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight);
+      return Number.isFinite(lh) && lh > 0 ? lh : null;
+    };
     const textRects = (el: Element): B[] => {
+      const lh = lineHeightOf(el);
       const out: B[] = [];
       for (const n of el.childNodes) {
         if (n.nodeType !== Node.TEXT_NODE || (n.textContent ?? '').trim() === '') continue;
         const range = document.createRange();
         range.selectNodeContents(n);
-        for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) out.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+        for (const r of range.getClientRects()) {
+          if (r.width <= 0 || r.height <= 0) continue;
+          const over = lh === null ? 0 : Math.max(0, r.height - lh);
+          out.push({ left: r.left, top: r.top + over / 2, right: r.right, bottom: r.bottom - over / 2 });
+        }
       }
       return out;
     };
+    // Duplicates `union` in rules.ts, because this runs inside page.evaluate.
     const extentOf = (boxes: B[], fallback: B): B => (boxes.length === 0 ? fallback : {
       left: Math.min(...boxes.map((b) => b.left)), top: Math.min(...boxes.map((b) => b.top)),
       right: Math.max(...boxes.map((b) => b.right)), bottom: Math.max(...boxes.map((b) => b.bottom)),
@@ -143,7 +158,7 @@ export function readFit(page: Page, options: AuditOptions = {}): Promise<FitRead
     }
 
     // What a child reads or looks at, what clips its own text, and what scrolls inside.
-    const readers: { name: string; kind: 'text' | 'picture'; box: B; text: B[]; clip: B; clippedBy: string | null }[] = [];
+    const readers: { name: string; kind: 'text' | 'picture'; box: B; text: B[]; clip: B; clippedBy: string | null; lineHeight?: number | null }[] = [];
     const clips = [];
     const scrollers = [];
     for (const el of ui.querySelectorAll('*')) {
@@ -153,7 +168,7 @@ export function readFit(page: Page, options: AuditOptions = {}): Promise<FitRead
       if (own && !forReaders(el)) {
         const box = rect(el);
         const text = textRects(el);
-        readers.push({ name: name(el), kind: 'text' as const, box, text, ...clipOf(el, extentOf(text, box)) });
+        readers.push({ name: name(el), kind: 'text' as const, box, text, lineHeight: lineHeightOf(el), ...clipOf(el, extentOf(text, box)) });
         const clipX = cs.overflowX === 'hidden' || cs.overflowX === 'clip';
         const clipY = cs.overflowY === 'hidden' || cs.overflowY === 'clip';
         if (clipX || clipY) {

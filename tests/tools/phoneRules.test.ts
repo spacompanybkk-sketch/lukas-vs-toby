@@ -11,8 +11,10 @@ const target = (b: Box, matched: string[] = [], name = 'button[data-action="x"]'
   ({ name, box: b, visible, clippedBy, matched });
 /** Nothing clips: the clip rectangle reaches far past the screen every way. */
 const OPEN: Box = { left: -1e9, top: -1e9, right: 1e9, bottom: 1e9 };
-const reader = (b: Box, kind: 'text' | 'picture' = 'text', clip: Box = OPEN, clippedBy: string | null = null, name = 'p.panel__text', text: Box[] = []): FitReader =>
-  ({ name, box: b, text, clip, clippedBy, kind });
+const reader = (
+  b: Box, kind: 'text' | 'picture' = 'text', clip: Box = OPEN, clippedBy: string | null = null, name = 'p.panel__text', text: Box[] = [],
+  lineHeight: number | null = null,
+): FitReader => ({ name, box: b, text, clip, clippedBy, kind, lineHeight });
 const reading = (over: Partial<FitReading> = {}): FitReading => ({
   view: VIEW, targets: [], readers: [], clips: [], scrollers: [], counts: {}, groups: {}, ...over,
 });
@@ -136,6 +138,35 @@ describe('fitProblems', () => {
     // The text's extent is also what is placed on the screen (I1): words past the right gutter.
     expect(fitProblems(reading({ readers: [reader(box(500, 100, 150, 18), 'text', OPEN, null, 'p', [box(500, 100, 162, 18)])] }))).toEqual([
       'p: text in the gutters x 10 top 6 bottom 6 (162x18 at 500,100)',
+    ]);
+  });
+
+  it('a later, wider line counts: the extent is the union of every line, not the first', () => {
+    const lines = [box(100, 100, 100, 18), box(100, 118, 200, 18)];
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 150, 36), 'text', box(100, 100, 150, 36), 'div.desc', 'p', lines)] }))).toEqual([
+      'p: text cut off by div.desc (visible 150x36 at 100,100 of 200x36 at 100,100)',
+    ]);
+  });
+
+  it('a line\'s text box taller than its line-height is cut down to the line box (I5): a flush line-height:1 label is not cut', () => {
+    // Lilita One at 28 px, line-height 1: the font's box is 1.143 em = 32 px, 2 px over the line box each way.
+    const clip = box(100, 100, 40, 28); // an overflow:hidden parent flush with the 28 px line
+    const rect = [box(100, 98, 40, 32)];
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 40, 28), 'text', clip, 'div.card__price', 'span', rect, 28)] }))).toEqual([]);
+    // Without a numeric line-height (normal) the text box is what is measured.
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 40, 28), 'text', clip, 'div.card__price', 'span', rect, null)] }))).toEqual([
+      expect.stringContaining('span: text cut off by div.card__price'),
+    ]);
+    // Truly cut text is still cut: 20 px of the words past the parent's right edge.
+    expect(fitProblems(reading({ readers: [reader(box(100, 100, 40, 28), 'text', clip, 'div.card__price', 'span', [box(100, 98, 60, 32)], 28)] }))).toEqual([
+      'span: text cut off by div.card__price (visible 40x28 at 100,100 of 60x28 at 100,100)',
+    ]);
+    // A line box on the top gutter line (6) is not in the gutter although its font box reaches 4.
+    expect(fitProblems(reading({ readers: [reader(box(100, 6, 40, 28), 'text', OPEN, null, 'span', [box(100, 4, 40, 32)], 28)] }))).toEqual([]);
+    // A line-height larger than the text box leaves the text box as it is (it is never grown).
+    expect(fitProblems(reading({ readers: [reader(box(100, 0, 40, 48), 'text', OPEN, null, 'span', [box(100, 8, 40, 32)], 48)] }))).toEqual([]);
+    expect(fitProblems(reading({ readers: [reader(box(100, 0, 40, 48), 'text', OPEN, null, 'span', [box(100, 4, 40, 32)], 48)] }))).toEqual([
+      expect.stringContaining('span: text in the gutters'),
     ]);
   });
 

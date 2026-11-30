@@ -46,6 +46,11 @@ export interface FitReader {
   text: Box[];
   clip: Box;
   clippedBy: string | null;
+  /**
+   * The holder's computed line-height in px, or null when it is `normal`. A Range box is the font's
+   * ascent + descent (1.143 em for Lilita One), taller than a `line-height: 1` line box (I5).
+   */
+  lineHeight?: number | null;
 }
 
 /** One visible element that clips its own text (`overflow: hidden` or `clip` on an axis). */
@@ -118,7 +123,6 @@ export function intersect(a: Box, b: Box): Box | null {
   const r = { left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) };
   return wide(r) > EPS && tall(r) > EPS ? r : null;
 }
-/** The visible part is smaller than the box by more than `by` on some side. */
 /** The smallest box holding all of `boxes`. */
 export function union(boxes: Box[]): Box | null {
   if (boxes.length === 0) return null;
@@ -128,12 +132,26 @@ export function union(boxes: Box[]): Box | null {
   };
 }
 
-/** A reader as seen: its extent (its text's lines, else its box) cut by its clip rectangle. */
+/**
+ * Each line's text box cut down, about its middle, to the line-height when that is a number
+ * smaller than the box (I5): the line box is what the layout places, and the font's ascent and
+ * descent overshoot it at `line-height` ≤ ~1.1 without any glyph being cut.
+ */
+export function lineBoxes(rects: Box[], lineHeight: number | null | undefined): Box[] {
+  if (lineHeight === null || lineHeight === undefined || !Number.isFinite(lineHeight) || lineHeight <= 0) return rects;
+  return rects.map((r) => {
+    const over = tall(r) - lineHeight;
+    return over > 0 ? { ...r, top: r.top + over / 2, bottom: r.bottom - over / 2 } : r;
+  });
+}
+
+/** A reader as seen: its extent (its text's line boxes, else its box) cut by its clip rectangle. */
 export function readerSeen(rd: FitReader): Seen {
-  const extent = (rd.kind === 'text' ? union(rd.text) : null) ?? rd.box;
+  const extent = (rd.kind === 'text' ? union(lineBoxes(rd.text, rd.lineHeight)) : null) ?? rd.box;
   return { name: rd.name, box: extent, visible: intersect(extent, rd.clip), clippedBy: rd.clippedBy };
 }
 
+/** The visible part is smaller than the box by more than `by` on some side. */
 const cut = (s: Seen, by: number): boolean => s.visible !== null
   && (s.visible.left - s.box.left > by || s.visible.top - s.box.top > by || s.box.right - s.visible.right > by || s.box.bottom - s.visible.bottom > by);
 
