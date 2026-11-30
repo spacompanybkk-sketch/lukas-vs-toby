@@ -334,3 +334,8 @@
 :root[data-device='phone'] .lcard__go-arrow { width: 44px !important; height: 44px !important; }
 :root[data-device='phone'] .lcard__go-kind { width: 44px; height: 44px; }
 :root[data-device='phone'] .lcard__go-n { height: 36px; }
+:root[data-device='phone'] .map__arrow--next {
+  /* Task 14: the padlock on the way to a locked island hangs 10 px off the arrow's corner, so the
+   * arrow steps in by as much and the padlock stays inside the gutters. */
+  right: calc(var(--gutter-x) + 10px);
+}

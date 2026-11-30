@@ -320,3 +320,123 @@
 :root[data-device='phone'] .board__row {
   --row-h: 52px;
 }
+:root[data-device='phone'] .market {
+  /* Phone Marketplace (spec §6.5, Task 14): landscape, so the two picture tabs stand in a column
+   * under the back button (as wide as it) with the coins at its foot, and the ten cards take the
+   * whole height on the right, five by two, each "+" a 64 px square for a small finger. */
+  grid-template-columns: calc(2 * var(--btn-h)) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  justify-items: stretch;
+  gap: 10px;
+}
+:root[data-device='phone'] .market__top {
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: calc(var(--btn-h) + var(--px-lip) + 8px);
+}
+:root[data-device='phone'] .market__tabs {
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 0;
+}
+:root[data-device='phone'] .market__tab { width: 100%; }
+:root[data-device='phone'] .market__coins {
+  top: auto;
+  right: auto;
+  left: var(--gutter-x);
+  bottom: var(--gutter-bottom);
+  width: calc(2 * var(--btn-h));
+  justify-content: center;
+  gap: 4px;
+  padding: 0 4px;
+  font-size: 24px;
+}
+:root[data-device='phone'] .market__coin {
+  width: 24px !important;
+  height: 24px !important;
+}
+:root[data-device='phone'] .market__grid {
+  --card-gap: 6px;
+  align-self: stretch;
+  width: 100%;
+  height: 100%;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  padding: 0 0 calc(var(--px-lip) + 2px);
+}
+:root[data-device='phone'] .market__card {
+  /* The portrait and the price side by side on top, the pips under them, the "+" across the foot.
+   * The card is a size container, so the portrait takes what the rest leaves. */
+  container-type: size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto 64px;
+  grid-template-areas: 'pic price' 'pips pips' 'buy buy';
+  align-items: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 6px 8px;
+}
+:root[data-device='phone'] .market__pic {
+  grid-area: pic;
+  width: max(36px, min(100cqh - 110px, 100cqw - 44px));
+}
+:root[data-device='phone'] .market__pips {
+  grid-area: pips;
+  width: min(100%, 90px);
+  gap: 3px;
+}
+:root[data-device='phone'] .market__buy-row { display: contents; }
+:root[data-device='phone'] .market__price {
+  grid-area: price;
+  flex-direction: column;
+  gap: 0;
+  font-size: 16px;
+}
+:root[data-device='phone'] .market__plus {
+  grid-area: buy;
+  width: 100%;
+  height: 64px;
+  min-height: 64px;
+}
+:root[data-device='phone'] .market__done {
+  grid-area: buy;
+  height: 64px;
+}
+:root[data-device='phone'] .almanac {
+  /* Phone Almanac (spec §6.5, Task 14): the turntable on the left, a tighter panel on the right
+   * (the bars short, the level pips and the move button on one row), and the two rows of pictures
+   * across the foot. The layer is a size container: a tile is 64 where eleven fit across, and gives
+   * way (55 at 667) where they do not. */
+  container-type: size;
+  --tile-a: min(64px, (100cqw - 40px) / 11);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 330px);
+  gap: 8px 10px;
+}
+:root[data-device='phone'] .almanac__info {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px;
+}
+:root[data-device='phone'] .almanac__head,
+:root[data-device='phone'] .almanac__stat { width: 100%; }
+:root[data-device='phone'] .almanac__head { gap: 8px; }
+:root[data-device='phone'] .almanac__role { width: 36px; height: 36px; padding: 4px; }
+:root[data-device='phone'] .almanac__name { font-size: 20px; }
+:root[data-device='phone'] .almanac__stat { grid-template-columns: 24px 1fr; gap: 8px; }
+:root[data-device='phone'] .almanac__track { height: 20px; padding: 3px; }
+:root[data-device='phone'] .almanac__instead { width: 24px; }
+:root[data-device='phone'] .almanac__pips { gap: 4px; }
+:root[data-device='phone'] .almanac__pip { width: 44px; min-height: 44px; }
+:root[data-device='phone'] .almanac__act {
+  align-self: center;
+  margin-left: auto;
+  padding-inline: 14px;
+}
+:root[data-device='phone'] .almanac__grid {
+  gap: 4px;
+  padding-bottom: 0;
+}
+:root[data-device='phone'] .almanac__row { gap: 4px; }

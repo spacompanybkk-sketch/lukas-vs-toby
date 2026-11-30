@@ -50,9 +50,9 @@ async function lukasHome(page: Page, stars: boolean): Promise<void> {
 }
 
 /** The audit and the full-bleed check of the screen as it rests. */
-async function fits(page: Page, primary: string[], swipe = false, skip: string[] = []): Promise<void> {
+async function fits(page: Page, primary: string[], swipe = false, apart: [string, string][] = []): Promise<void> {
   await settle(page);
-  await auditFit(page, { primary, skip });
+  await auditFit(page, { primary, apart });
   await expectFullBleed(page, { swipe });
 }
 
@@ -70,6 +70,9 @@ async function openCard(page: Page, id: string): Promise<void> {
   await page.locator(`[data-stone="${id}"]`).first().dispatchEvent('click');
   await expect(page.locator(`[data-screen="level-card"][data-level="${id}"]`)).toBeVisible();
 }
+
+/** The level card's close button sits inside the card's corner on a phone: clear of the head row (Task 12 review M3). */
+const CLOSE_APART: [string, string][] = [['[data-action="close-card"]', '.lcard__head']];
 
 async function closeCard(page: Page): Promise<void> {
   await press(page.locator('[data-action="close-card"]'));
@@ -141,14 +144,14 @@ for (const size of SIZES) {
     // p1-1 teaches (the glove's replay button shows), p1-8 has the boss, p1-5 the conveyor.
     for (const id of ['p1-1', 'p1-8', 'p1-5']) {
       await openCard(page, id);
-      await fits(page, ['[data-action="start-level"]']);
+      await fits(page, ['[data-action="start-level"]'], false, CLOSE_APART);
       await closeCard(page);
     }
     await page.locator('[data-screen="map"] [data-action="back"]').dispatchEvent('click');
     await press(page.locator('[data-play="adventure"]'));
     await press(page.locator('[data-screen="side"] [data-side="zombies"]'));
     await openCard(page, 'z1-3'); // a clock level
-    await fits(page, ['[data-action="start-level"]']);
+    await fits(page, ['[data-action="start-level"]'], false, CLOSE_APART);
     await closeCard(page);
     await closePhone(phone);
 
@@ -161,8 +164,7 @@ for (const size of SIZES) {
     await press(page.locator('[data-screen="side"] [data-side="plants"]'));
     await openCard(page, 'p1-3');
     await expect(page.locator('[data-screen="level-card"][data-locked]')).toBeVisible();
-    // The Map behind the veil is Task 14's (its world arrows' padlock badge, plan Ruling 5).
-    await fits(page, ['[data-action="go-next"]'], false, ['[data-action^="world-"]']);
+    await fits(page, ['[data-action="go-next"]'], false, [['[data-action="close-card"]', '.lcard__locked']]);
     await closeCard(page);
     await closePhone(phone);
   });
