@@ -711,3 +711,102 @@
 :root[data-device='phone'] .power-spells {
   gap: 8px;
 }
+:root[data-device='phone'] .battle {
+  /* The phone top strip (spec §6.2, mobile Task 11): one row, --hud-h tall. The base bars are
+   * folded into it, either side of the centre (the clock), which is 2 x --ph-mid wide; the bar row
+   * (a level's goal bar, the boss bar, Free Play's flag counter) sits right under it at --ph-row,
+   * 20 px with its ink line, kept --ph-side in from each gutter (clear of the powers column and of
+   * 2X and Pause above). The camera counts that row as PHONE_HUD_BAR (trayLayout.ts). */
+  --ph-mid: 58px;
+  --ph-side: 104px;
+  --ph-row: calc(var(--gutter-top) + var(--hud-h) + var(--px-lip) + var(--px-line));
+}
+:root[data-device='phone'] .battle__top {
+  height: var(--hud-h);
+  gap: 8px;
+}
+:root[data-device='phone'] .battle__right {
+  gap: 6px;
+}
+:root[data-device='phone'] .hud-energy {
+  /* As narrow as its number: the plants' base bar stands right of it. */
+  min-width: 0;
+  gap: 5px;
+  padding: 0 8px 0 5px;
+}
+:root[data-device='phone'] .hud-energy__icon {
+  --ico-size: 30px;
+}
+:root[data-device='phone'] .hud-top__clock {
+  gap: 6px;
+  padding: 0 8px 0 7px;
+}
+:root[data-device='phone'] .hud-top__face {
+  width: 20px;
+  height: 20px;
+}
+:root[data-device='phone'] .battle__bases {
+  /* Folded into the strip: each base stands at the clock's side, its chip and bar on one line. */
+  top: var(--gutter-top);
+  left: 0;
+  right: 0;
+  height: var(--hud-h);
+  display: block;
+}
+:root[data-device='phone'] .battle__bases .hud-base {
+  position: absolute;
+  top: 0;
+  height: var(--hud-h);
+  grid-template-rows: auto;
+  align-content: center;
+  column-gap: 6px;
+  --chip-size: 32px;
+}
+:root[data-device='phone'] .battle__bases .hud-base--plants {
+  right: calc(50% + var(--ph-mid) + 6px);
+}
+:root[data-device='phone'] .battle__bases .hud-base--zombies {
+  left: calc(50% + var(--ph-mid) + 6px);
+}
+:root[data-device='phone'] .battle__bases .hud-base__chip {
+  grid-row: 1;
+}
+:root[data-device='phone'] .battle__bases .hud-base__name {
+  /* The chip's picture says whose base it is (the meter keeps its name for screen readers). */
+  display: none;
+}
+:root[data-device='phone'] .battle__bases .hud-base__bar {
+  grid-row: 1;
+  width: clamp(96px, 14vw, 140px);
+  height: 18px;
+}
+:root[data-device='phone'] .battle__bases .hud-base.is-player .hud-base__chip {
+  outline-offset: var(--px-line);
+}
+:root[data-device='phone'] .battle__powers .power.is-selected {
+  /* A picked hero or spell steps out towards the lawn, not up into the strip; its outline hugs it. */
+  transform: translateX(8%);
+  outline-offset: var(--px-line);
+}
+:root[data-device='phone'] .battle__powers .power.is-selected:active {
+  transform: translateX(6%);
+}
+:root[data-device='phone'] .battle__powers.side-zombies .power.is-selected {
+  transform: translateX(-8%);
+}
+:root[data-device='phone'] .battle__powers.side-zombies .power.is-selected:active {
+  transform: translateX(-6%);
+}
+:root[data-device='phone'] .pause {
+  /* The pause menu on a phone (mobile Task 11): Resume, then the other three on one row, so it fits
+   * in 375 px of height. */
+  min-width: 0;
+  gap: 10px;
+}
+:root[data-device='phone'] .pause__badge {
+  --ico-size: 36px;
+}
+:root[data-device='phone'] .pause__grid {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+}

@@ -299,3 +299,56 @@
   --card-h: var(--card-w);
   padding: calc(var(--px-bev) + 8px);
 }
+:root[data-device='phone'] .battle__level {
+  /* The phone bar row (mobile Task 11): right under the strip, 14 px and its ink line (20 in all,
+   * PHONE_HUD_BAR). One bar is centred; in a boss level it takes the left half and the boss bar the
+   * right (bossBar.css), side by side instead of stacked. */
+  top: var(--ph-row);
+  width: min(360px, calc(100% - 2 * (var(--gutter-x) + var(--ph-side))));
+  height: 14px;
+  gap: 0;
+}
+:root[data-device='phone'] .battle__level[data-mode='boss'] {
+  left: calc(var(--gutter-x) + var(--ph-side));
+  right: calc(50% + 4px);
+  width: auto;
+  transform: none;
+}
+:root[data-device='phone'] .battle__boss-live.is-level > .hud-boss {
+  top: var(--ph-row);
+  left: calc(50% + 4px);
+}
+:root[data-device='phone'] .lvl-clock,
+:root[data-device='phone'] .lvl-waves {
+  height: 14px;
+  gap: 4px;
+  padding: 0 4px 0 2px;
+}
+:root[data-device='phone'] .lvl-clock__icon {
+  width: 18px;
+  height: 18px;
+}
+:root[data-device='phone'] .lvl-clock__bar,
+:root[data-device='phone'] .lvl-waves__bar {
+  height: 10px;
+}
+:root[data-device='phone'] .lvl-clock__fill,
+:root[data-device='phone'] .lvl-waves__fill {
+  inset: 2px auto 2px 2px;
+  max-width: calc(100% - 4px);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+:root[data-device='phone'] .lvl-clock__mark,
+:root[data-device='phone'] .lvl-waves__head {
+  width: 16px;
+  height: 16px;
+}
+:root[data-device='phone'] .lvl-clock__mark::before {
+  /* No notch post: the row is too short for it; the star's place on the bar is the mark. */
+  display: none;
+}
+:root[data-device='phone'] .lvl-waves__flag {
+  width: 16px;
+  height: 16px;
+  bottom: -3px;
+}

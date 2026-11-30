@@ -238,7 +238,7 @@ At 375 px tall most of today's `vh` clamps already sit at their minimums. The ph
 ```
 
 - **Top strip** (one row, `--hud-h` 44): energy at the left, then that side's base bar (chip 32, bar ≥ 96 px), the clock centred, the other base bar, then 2X and pause at the right. The `battle__bases` row is folded into the strip by phone CSS; markup changes only if CSS cannot do it.
-- **Boss bar and wave bar** sit directly under the strip, ≤ 20 px tall. The camera's free top includes them when present.
+- **Boss bar and wave bar** sit directly under the strip, ≤ 20 px tall. The camera's free top includes them when present. *As built (Task 11):* one row, 14 px boxes plus their ink line; one bar is centred, a boss level's two sit side by side; Free Play's flag counter takes the row (its hourglass or clock stays in the strip's middle); the row keeps 104 px in from each gutter, clear of the powers column and of 2X and Pause.
 - **Card tray:** one row at the bottom, always. Cards are square: the art plus a price badge; `.card__name` is hidden; the hotkey label is hidden (no keyboard). The shovel is a square at the end. `trayLayout` gains a phone mode, `phoneTrayLayout(count, view)`, with the existing function untouched:
   - card = the largest that fits across `width − 2·gutterX`, up to 64, never under 52;
   - the gap is 4, the tray padding 8 + bevel;
@@ -265,6 +265,8 @@ The implementer chooses the combination that maximises the smallest tile and rec
 - conveyor levels (p/z 1-5, p2-3 … z5-5): the belt and its wave bar. At 667×375: back 36.4×29.5, front 40.6×36.8. At 932×430: back 44.2×35.6, front 49.6×45.1.
 
 Task 11 revisits this: merge the wave and boss bars into one bar on phones, re-measure, and re-tune the box height (and the pitch, 57° measured best for the worst cases) so these levels meet the minimums.
+
+*Amended in Task 11 (as built):* on phones a boss level's wave bar and boss bar sit side by side in one 20 px row under the strip (wave bar the left half, boss bar the right), so the camera counts 20 px, not 40, and plant boss levels now meet the full minimums above (unit-tested for hands 5–10, both sides, both phones; the 40 px stack is kept in `phoneFraming.test.ts` as a floor only). The camera (59°, 29°, box y [0, 0.8]) was not re-tuned: it was tuned for exactly this one-bar HUD. Conveyor levels are unchanged (the belt is the reason, not the bars) and stay an accepted shortfall at about 92–99% of the minimums (Michal's option (c)). A lesson's close-up (`CameraRig.focus`, the twist pan) on a phone keeps out from under the phone HUD with the lawn shot's free shares.
 
 Measured while planning (`CameraRig` maths, phone HUD of 56 px top and 94 px bottom):
 
