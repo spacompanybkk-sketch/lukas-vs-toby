@@ -379,15 +379,17 @@ class TobyEnding extends Scene {
     flag.scale.setScalar(1e-4);
     this.flag = flag;
 
+    // The walkers wait drawn at no size mid lawn, every frame, never hidden: a model left out of the
+    // drawing for a while costs the GPU double for its first ~0.3 s back (measured on the climb: 60
+    // frames of 28 ms at DPR 2 with them hidden until their turn, 1 with them waiting drawn).
     ALL_CARDS.zombies.forEach((key, i) => {
       const m = this.model(key);
-      m.root.scale.setScalar(ZOMBIE_SCALE);
-      m.root.position.set(11.4, 0, 2.5);
-      m.root.visible = false;
+      m.root.scale.setScalar(1e-4);
+      m.root.position.set(5, 0, 2.5);
       m.play('walk');
       this.zombies.push({ m, start: 3.0 + i * 0.28, slot: i, top: false });
     });
-    this.warm = new Warm([seed, flag, ...this.zombies.map((z) => z.m.root)]);
+    this.warm = new Warm([seed, flag]);
     uiSound('ending');
   }
 
@@ -418,7 +420,7 @@ class TobyEnding extends Scene {
     const walkSeconds = (11.4 - lawnX) / WALK_SPEED;
     const age = this.t - z.start;
     if (age < 0) return;
-    root.visible = true;
+    root.scale.setScalar(ZOMBIE_SCALE);
     const lane = 2.5 + ((z.slot % 3) - 1) * 0.3;
     if (age < walkSeconds) {
       root.position.set(11.4 - age * WALK_SPEED, 0, 2.5 + (lane - 2.5) * (age / walkSeconds));

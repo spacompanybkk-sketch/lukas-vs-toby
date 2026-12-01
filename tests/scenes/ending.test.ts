@@ -10,6 +10,7 @@ import { CameraRig } from '../../src/render/CameraRig';
 import { Effects } from '../../src/render/fx/Effects';
 import { Particles } from '../../src/render/fx/Particles';
 import { seededRandom } from '../../src/render/world/boxes';
+import { ALL_CARDS } from '../../src/data/units';
 import { Lawn } from '../../src/render/world/Lawn';
 import { FINALE, HOME_PX, TAP_AFTER_SECONDS, firstFinaleWin, playEnding, setEndingStage, trophyOn } from '../../src/scenes/ending';
 import type { LawnConfig } from '../../src/sim/types';
@@ -258,6 +259,35 @@ describe.each([['plants', 'frame', 6.5], ['zombies', 'flag', 14]] as const)('the
     else expect(grown.map((m) => m.name)).toContain('ending-seed');
     handle.dispose();
   });
+
+  if (side === 'zombies') {
+    // A model that has not been drawn for a while costs the GPU double for its first ~0.3 s back on screen
+    // (measured: hiding the walkers, or leaving them off-camera, until their turn put 60 frames of 28 ms into
+    // the climb). So the walkers are never left out of the drawing: they wait drawn at no size, mid lawn.
+    it('the ten walkers are drawn at no size every frame until their turn, then walk in at their size', () => {
+      const stage = fakeStage();
+      setEndingStage(stage);
+      const handle = playEnding(side, { onDone: () => {} });
+      const keys = new Set(ALL_CARDS.zombies.map((k) => `${k}@1`));
+      const walkers = (stage.scene.getObjectByName('ending')?.children ?? []).filter((c) => keys.has(c.name));
+      expect(walkers).toHaveLength(10);
+      for (let i = 0; i < Math.round(2.9 * 60); i++) {
+        stage.director?.frame(0.5, 1 / 60, 1 / 60);
+        for (const w of walkers) {
+          expect(w.visible, `${w.name} frame ${i}`).toBe(true);
+          expect(w.scale.x, w.name).toBeLessThan(0.01);
+          expect([w.position.x, w.position.z], w.name).toEqual([5, 2.5]);
+        }
+      }
+      run(stage, 0.2); // the first walker is on its way, the rest still wait
+      expect(walkers[0]?.scale.x).toBeCloseTo(0.85);
+      expect(walkers[0]?.position.x).toBeGreaterThan(10);
+      for (const w of walkers.slice(1)) expect(w.scale.x, w.name).toBeLessThan(0.01);
+      run(stage, 3);
+      for (const w of walkers) expect(w.scale.x, w.name).toBeCloseTo(0.85);
+      handle.dispose();
+    });
+  }
 
   it('leaving by HOME in the middle frees everything the same way', () => {
     const stage = fakeStage();
