@@ -5,6 +5,7 @@ import { uiSound } from '../uiSound';
 import { touch } from '../versus/types';
 import { SWORDS } from './boardPictures';
 import { FakeBadge } from './FakeBadge';
+import { FULL_SCREEN } from '../installPictures';
 import './screens.css';
 import '../versus/versus.css';
 
@@ -13,13 +14,19 @@ export interface TitleProps {
   /** A Versus match this device left (a reload) can still be rejoined: the "back to the battle" button shows. */
   canRejoin?: ReadonlySignal<boolean>;
   onRejoin?(): void;
+  /**
+   * An iPhone browser tab only (App passes it when the install guide applies to this page): a
+   * picture-only "full screen" button that opens the guide again, for a child who played on in the
+   * tab. Without it nothing is drawn.
+   */
+  onFullScreen?(): void;
 }
 
 /** The "back to the battle" button's size: well over the 64 px of any Versus button. */
 export const REJOIN_PX = 96;
 
 /** The game's name, one big PLAY (to the players' pictures), and a gear. The bot battle plays behind it. */
-export function Title({ onSettings, canRejoin, onRejoin }: TitleProps) {
+export function Title({ onSettings, canRejoin, onRejoin, onFullScreen }: TitleProps) {
   return (
     <div data-screen="title" class="layer layer--menu title">
       <h1 class="logo" aria-label="Lukas Plants vs Toby Zombies">
@@ -36,6 +43,14 @@ export function Title({ onSettings, canRejoin, onRejoin }: TitleProps) {
           style={touch(REJOIN_PX)} onClick={() => { uiSound('click'); onRejoin(); }}
         >
           <PixelIcon art={SWORDS} class="vs-icon" />
+        </button>
+      )}
+      {onFullScreen !== undefined && (
+        <button
+          type="button" data-action="full-screen" aria-label="Full screen: add the game to the Home Screen" class="btn btn--square pal-wood title__full"
+          onClick={() => { uiSound('click'); onFullScreen(); }}
+        >
+          <PixelIcon art={FULL_SCREEN} class="title__full-icon" />
         </button>
       )}
       <FakeBadge />

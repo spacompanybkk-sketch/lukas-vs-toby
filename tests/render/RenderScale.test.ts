@@ -221,3 +221,51 @@ describe('RenderScale.pin (final fix round)', () => {
     expect(lowered).toBe(true);
   });
 });
+
+describe('RenderScale floor (mobile Task 7, spec Ruling 11)', () => {
+  /** Every value the scale takes under `count` frames of `ms`. */
+  function seenUnder(scale: RenderScale, ms: number, count: number): number[] {
+    const seen = new Set<number>([scale.value]);
+    for (let i = 0; i < count; i++) {
+      scale.sample(ms);
+      seen.add(scale.value);
+    }
+    return [...seen];
+  }
+
+  it('with minTenths 5 goes down to 0.5 under sustained 25 ms frames, and no further', () => {
+    const scale = new RenderScale({ minTenths: 5 });
+    expect(seenUnder(scale, 25, 3000)).toEqual([1, 0.9, 0.8, 0.7, 0.6, 0.5]);
+    expect(scale.value).toBe(0.5);
+  });
+
+  it('with no options, or empty options, still stops at 0.6 under the same frames', () => {
+    expect(seenUnder(new RenderScale(), 25, 3000)).toEqual([1, 0.9, 0.8, 0.7, 0.6]);
+    expect(seenUnder(new RenderScale({}), 25, 3000)).toEqual([1, 0.9, 0.8, 0.7, 0.6]);
+    expect(seenUnder(new RenderScale({ minTenths: undefined }), 25, 3000)).toEqual([1, 0.9, 0.8, 0.7, 0.6]);
+  });
+
+  it('comes back up from 0.5 in tenths to 1', () => {
+    const scale = new RenderScale({ minTenths: 5 });
+    seenUnder(scale, 40, 1000);
+    expect(scale.value).toBe(0.5);
+    expect(seenUnder(scale, 8.3, 6000)).toEqual([0.5, 0.6, 0.7, 0.8, 0.9, 1]);
+  });
+
+  it('pins within its own floor', () => {
+    const phone = new RenderScale({ minTenths: 5 });
+    phone.pin(0.1);
+    expect(phone.value).toBe(0.5);
+    const other = new RenderScale();
+    other.pin(0.1);
+    expect(other.value).toBe(0.6);
+  });
+
+  it('refuses a floor that is not a whole number of tenths from 1 to 10', () => {
+    for (const bad of [0, 11, 5.5, Number.NaN, -1]) {
+      expect(() => new RenderScale({ minTenths: bad })).toThrowError(RangeError);
+    }
+    expect(new RenderScale({ minTenths: 10 }).value).toBe(1);
+  });
+});
+

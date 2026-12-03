@@ -9,6 +9,13 @@ import { go, screen } from '../../src/app/store';
 import type { Faction, UnitKey } from '../../src/sim/types';
 import { App, hudOnlySession } from '../../src/ui/App';
 import type { BattleSessionLike, SessionFactory } from '../../src/ui/screens/BattleScreen';
+import { phoneFullscreen } from '../../src/app/fullscreen';
+
+// The real controller, watched: the App must build it on phones only.
+vi.mock('../../src/app/fullscreen', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/app/fullscreen')>();
+  return { ...real, phoneFullscreen: vi.fn(real.phoneFullscreen) };
+});
 
 interface FakeSession extends BattleSessionLike {
   begin: Mock<() => void>;
@@ -304,6 +311,41 @@ describe('App flow', () => {
     expect(q('[data-screen="settings"]')).toBeNull();
   });
 
+  describe('quality defaults (mobile Task 7)', () => {
+    /** The quality the App starts with: what it reports first, and what its settings panel shows. */
+    function startingQuality(): string {
+      const onSettingsChange = vi.fn();
+      act(() => render(<App onSettingsChange={onSettingsChange} />, root));
+      expect(onSettingsChange).toHaveBeenCalledTimes(1);
+      tap('[data-action="settings"]');
+      const pressed = root.querySelector('[data-quality][aria-pressed="true"]')?.getAttribute('data-quality');
+      expect(pressed).toBe(onSettingsChange.mock.calls[0]?.[0].quality);
+      return pressed as string;
+    }
+
+    afterEach(() => {
+      delete document.documentElement.dataset.device;
+      localStorage.removeItem('lvt2_settings');
+    });
+
+    it('nothing saved on a phone starts at Low', () => {
+      localStorage.removeItem('lvt2_settings');
+      document.documentElement.dataset.device = 'phone';
+      expect(startingQuality()).toBe('low');
+    });
+
+    it('a saved High on a phone stays High', () => {
+      localStorage.setItem('lvt2_settings', JSON.stringify({ music: 0.6, sfx: 0.8, muted: false, quality: 'high' }));
+      document.documentElement.dataset.device = 'phone';
+      expect(startingQuality()).toBe('high');
+    });
+
+    it('nothing saved without data-device starts at High, as before', () => {
+      localStorage.removeItem('lvt2_settings');
+      expect(startingQuality()).toBe('high');
+    });
+  });
+
   it('turning the device to portrait pauses the battle and makes the game inert', () => {
     const { factory, sessions } = fakeFactory();
     toBattle(factory);
@@ -346,6 +388,234 @@ describe('App flow', () => {
     await Promise.resolve();
     for (const name of ['pointerup', 'touchend', 'click']) document.dispatchEvent(new Event(name));
     expect(onGesture).toHaveBeenCalledTimes(2);
+  });
+
+  it('never builds the full-screen controller without data-device, and never asks for full screen', () => {
+    vi.mocked(phoneFullscreen).mockClear();
+    const request = vi.fn(() => Promise.resolve());
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: request });
+    try {
+      act(() => render(<App onGesture={() => true} />, root));
+      for (const name of ['pointerup', 'touchend', 'click', 'keydown']) document.dispatchEvent(new Event(name));
+      expect(phoneFullscreen).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      delete (document as unknown as { fullscreenEnabled?: boolean }).fullscreenEnabled;
+      delete (document.documentElement as unknown as { requestFullscreen?: unknown }).requestFullscreen;
+    }
+  });
+
+  it('on a phone asks for full screen on the first activation, beside the sound unlock, once per tap', () => {
+    vi.mocked(phoneFullscreen).mockClear();
+    const request = vi.fn(() => new Promise<void>(() => {}));
+    document.documentElement.dataset.device = 'phone';
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: request });
+    const onGesture = vi.fn(() => true);
+    try {
+      act(() => render(<App onGesture={onGesture} />, root));
+      expect(phoneFullscreen).toHaveBeenCalledTimes(1);
+      expect(request).not.toHaveBeenCalled();
+      for (const name of ['pointerup', 'touchend', 'click']) document.dispatchEvent(new Event(name)); // one tap
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledWith({ navigationUI: 'hide' });
+      expect(onGesture).toHaveBeenCalledTimes(3); // the sound unlock is offered as before
+      act(() => render(null, root));
+      document.dispatchEvent(new Event('click'));
+      expect(request).toHaveBeenCalledTimes(1); // gone with the App
+    } finally {
+      delete document.documentElement.dataset.device;
+      delete (document as unknown as { fullscreenEnabled?: boolean }).fullscreenEnabled;
+      delete (document.documentElement as unknown as { requestFullscreen?: unknown }).requestFullscreen;
+    }
+  });
+
+  it('on a phone asks for full screen even with no onGesture given', () => {
+    const request = vi.fn(() => new Promise<void>(() => {}));
+    document.documentElement.dataset.device = 'phone';
+    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: request });
+    try {
+      act(() => render(<App />, root));
+      document.dispatchEvent(new Event('click'));
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally {
+      delete document.documentElement.dataset.device;
+      delete (document as unknown as { fullscreenEnabled?: boolean }).fullscreenEnabled;
+      delete (document.documentElement as unknown as { requestFullscreen?: unknown }).requestFullscreen;
+    }
+  });
+
+  // A long press on Android fires `contextmenu`: on a picture it opens "Download image / Share".
+  // Mobile Task 15: on phones the App stops it everywhere; elsewhere nothing changes.
+  const longPress = (on: Element): Event => {
+    const e = new Event('contextmenu', { bubbles: true, cancelable: true });
+    on.dispatchEvent(e);
+    return e;
+  };
+
+  it('on a phone a long press opens no menu anywhere (a picture, a button), for as long as the App is mounted', () => {
+    document.documentElement.dataset.device = 'phone';
+    const img = document.body.appendChild(document.createElement('img'));
+    try {
+      act(() => render(<App />, root));
+      expect(longPress(img).defaultPrevented).toBe(true);
+      expect(longPress(document.body).defaultPrevented).toBe(true);
+      act(() => render(null, root));
+      expect(longPress(img).defaultPrevented).toBe(false); // gone with the App
+    } finally {
+      img.remove();
+      delete document.documentElement.dataset.device;
+    }
+  });
+
+  it('without data-device a long press is left to the browser, as before', () => {
+    const img = document.body.appendChild(document.createElement('img'));
+    try {
+      act(() => render(<App />, root));
+      expect(longPress(img).defaultPrevented).toBe(false);
+    } finally {
+      img.remove();
+    }
+  });
+
+  describe('the iPhone install guide', () => {
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+    /** Runs `f` as an iPhone browser tab: the UA and platform say iPhone, `navigator.standalone` as given. */
+    function asIphone(f: () => void, { phone = true, standalone = false }: { phone?: boolean; standalone?: boolean } = {}): void {
+      if (phone) document.documentElement.dataset.device = 'phone';
+      Object.defineProperty(navigator, 'userAgent', { configurable: true, value: IPHONE });
+      Object.defineProperty(navigator, 'platform', { configurable: true, value: 'iPhone' });
+      Object.defineProperty(navigator, 'standalone', { configurable: true, value: standalone });
+      try {
+        f();
+      } finally {
+        delete document.documentElement.dataset.device;
+        for (const k of ['userAgent', 'platform', 'standalone']) delete (navigator as unknown as Record<string, unknown>)[k];
+      }
+    }
+
+    it('an iPhone tab shows the guide instead of the Title; ▶ plays the button sound and shows the Title', () => {
+      asIphone(() => {
+        const onSound = vi.fn();
+        act(() => render(<App onSound={onSound} />, root));
+        expect(q('[data-screen="install"]')).not.toBeNull();
+        expect(q('[data-screen="title"]')).toBeNull();
+        tap('[data-action="play-here"]');
+        expect(onSound).toHaveBeenCalledWith('click');
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(need('[data-screen="title"]').textContent).toContain('PLAY');
+        // Answered for this page: back at the Title later, it does not come back.
+        tap('[data-action="play"]');
+        act(() => go({ name: 'title' }));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"]')).not.toBeNull();
+      });
+    });
+
+    it('an iPhone launched from the Home Screen gets the Title at once', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"]')).not.toBeNull();
+      }, { standalone: true });
+    });
+
+    it('never shows the guide without data-device, even with an iPhone UA', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"]')).not.toBeNull();
+      }, { phone: false });
+    });
+
+    it('never shows the guide on a non-phone (this test environment: no data-device, a desktop UA)', () => {
+      act(() => render(<App />, root));
+      expect(q('[data-screen="install"]')).toBeNull();
+      expect(q('[data-screen="title"]')).not.toBeNull();
+    });
+
+    it('does not block a screen the page goes to before ▶ (and is then answered)', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="install"]')).not.toBeNull();
+        act(() => go({ name: 'players' }));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="players"]')).not.toBeNull();
+        act(() => go({ name: 'title' }));
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"]')).not.toBeNull();
+      });
+    });
+
+    it('after ▶, the Title in an iPhone tab has a picture-only full-screen button that opens the guide again', () => {
+      asIphone(() => {
+        const onSound = vi.fn();
+        act(() => render(<App onSound={onSound} />, root));
+        tap('[data-action="play-here"]');
+        const button = need('[data-screen="title"] [data-action="full-screen"]');
+        // A picture, not a word: no text at all, a label for grown-ups' screen readers only.
+        expect(button.textContent).toBe('');
+        expect(button.getAttribute('aria-label')).toBeTruthy();
+        expect(button.querySelector('svg')).not.toBeNull();
+        expect(button.classList.contains('title__full')).toBe(true);
+        onSound.mockClear();
+        tap('[data-action="full-screen"]');
+        expect(onSound).toHaveBeenCalledWith('click');
+        expect(q('[data-screen="install"]')).not.toBeNull();
+        expect(q('[data-screen="title"]')).toBeNull();
+        // ▶ still plays on, back to the Title with the button.
+        tap('[data-action="play-here"]');
+        expect(q('[data-screen="install"]')).toBeNull();
+        expect(q('[data-screen="title"] [data-action="full-screen"]')).not.toBeNull();
+      });
+    });
+
+    it('an iPhone launched from the Home Screen has no full-screen button on the Title', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="title"]')).not.toBeNull();
+        expect(q('[data-action="full-screen"]')).toBeNull();
+      }, { standalone: true });
+    });
+
+    it('no full-screen button without data-device, even with an iPhone UA', () => {
+      asIphone(() => {
+        act(() => render(<App />, root));
+        expect(q('[data-screen="title"]')).not.toBeNull();
+        expect(q('[data-action="full-screen"]')).toBeNull();
+      }, { phone: false });
+    });
+
+    it('no full-screen button on an Android phone (its first tap goes full screen), an iPad or a desktop', () => {
+      const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+      const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+      for (const [ua, platform, phone] of [[ANDROID, 'Linux armv81', true], [IPAD, 'MacIntel', false], [undefined, undefined, false]] as const) {
+        if (phone) document.documentElement.dataset.device = 'phone';
+        if (ua !== undefined) Object.defineProperty(navigator, 'userAgent', { configurable: true, value: ua });
+        if (platform !== undefined) Object.defineProperty(navigator, 'platform', { configurable: true, value: platform });
+        try {
+          act(() => render(<App />, root));
+          expect(q('[data-screen="title"]'), String(ua)).not.toBeNull();
+          expect(q('[data-action="full-screen"]'), String(ua)).toBeNull();
+          act(() => render(null, root));
+        } finally {
+          delete document.documentElement.dataset.device;
+          for (const k of ['userAgent', 'platform']) delete (navigator as unknown as Record<string, unknown>)[k];
+        }
+      }
+    });
+
+    it('the turn-your-phone picture still covers the guide in portrait', () => {
+      asIphone(() => {
+        setViewport(375, 667);
+        act(() => render(<App />, root));
+        expect(q('[data-screen="rotate"]')).not.toBeNull();
+        expect(need('[data-app]').getAttribute('aria-hidden')).toBe('true');
+        expect(q('[data-screen="install"]')).not.toBeNull();
+      });
+    });
   });
 
   it('stops offering gestures once unmounted', () => {

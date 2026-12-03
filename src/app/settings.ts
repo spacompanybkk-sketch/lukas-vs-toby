@@ -6,6 +6,14 @@ export interface Settings { music: number; sfx: number; muted: boolean; quality:
 
 export const DEFAULT_SETTINGS: Settings = Object.freeze({ music: 0.6, sfx: 0.8, muted: false, quality: 'high' });
 
+/** A phone's defaults: Low, to spare its battery and heat; the rest as everywhere else. A saved choice still wins. */
+export const PHONE_DEFAULT_SETTINGS: Settings = Object.freeze({ ...DEFAULT_SETTINGS, quality: 'low' });
+
+/** The defaults for this device: the phone's on a phone (`isPhoneDevice()`), the usual ones everywhere else. */
+export function deviceDefaults(phone: boolean): Settings {
+  return phone ? PHONE_DEFAULT_SETTINGS : DEFAULT_SETTINGS;
+}
+
 const KEY = 'lvt2_settings';
 
 /** `localStorage`, or undefined where there is none or touching it throws (Safari private mode, node). */
@@ -20,8 +28,11 @@ function defaultStorage(): Storage | undefined {
 const volume = (v: unknown, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1 ? v : fallback;
 
-/** Reads the saved settings. Anything missing, malformed or out of range falls back field by field. */
-export function loadSettings(storage: Storage | undefined = defaultStorage()): Settings {
+/**
+ * Reads the saved settings. Anything missing, malformed or out of range falls back field by
+ * field to `defaults` (`DEFAULT_SETTINGS` unless given).
+ */
+export function loadSettings(storage: Storage | undefined = defaultStorage(), defaults: Settings = DEFAULT_SETTINGS): Settings {
   let raw: unknown = null;
   try {
     const text = storage?.getItem(KEY);
@@ -30,7 +41,7 @@ export function loadSettings(storage: Storage | undefined = defaultStorage()): S
     raw = null;
   }
   const o = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
-  const d = DEFAULT_SETTINGS;
+  const d = defaults;
   return {
     music: volume(o.music, d.music),
     sfx: volume(o.sfx, d.sfx),

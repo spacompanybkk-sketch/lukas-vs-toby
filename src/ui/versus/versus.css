@@ -166,3 +166,120 @@
 
 /* ---- The title's way back into a Versus battle left by a reload ---- */
 .btn.title__rejoin { position: absolute; top: var(--gutter-top); left: var(--gutter-x); padding: 12px; animation: px-pop var(--t-pop) steps(4, end) both; }
+:root[data-device='phone'] .vs-panel {
+  /* Phone Versus (spec §6.5, Task 14). The invite panel: the tick and the cross stay big (80) and
+   * pinned inside the gutters; the faces, the swords and the head start shrink so the middle never
+   * runs under them. The sizes set inline for the iPad are overridden here. */
+  min-height: 112px;
+  padding: 8px 0;
+}
+:root[data-device='phone'] .vs-panel__btn {
+  width: 80px !important;
+  height: 80px !important;
+}
+:root[data-device='phone'] .vs-panel__btn[data-action='decline'] { left: calc(var(--gutter-x) + 4px) !important; }
+:root[data-device='phone'] .vs-panel__btn[data-action='accept'] { right: calc(var(--gutter-x) + 4px) !important; }
+:root[data-device='phone'] .vs-panel__middle { gap: 10px; padding: 0; }
+:root[data-device='phone'] .vs-panel .vs-face__pic {
+  width: 72px !important;
+  height: 72px !important;
+}
+:root[data-device='phone'] .vs-panel .vs-face__side { right: -10px; bottom: -10px; --ico-size: 30px; }
+:root[data-device='phone'] .vs-panel__swords { width: 44px; height: 44px; }
+:root[data-device='phone'] .vs-panel__head .vs-head__pic { --ico-size: 26px; }
+:root[data-device='phone'] .vs-panel__head .vs-head__empty { width: 26px; height: 26px; }
+:root[data-device='phone'] .vs-panel__head .vs-head__pics { gap: 4px; }
+:root[data-device='phone'] .vs-card {
+  /* The invite card in landscape: the faces over the head start on the left, the big swords
+   * (send) on the right, and the close button inside the card's top right corner. */
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: 'faces send' 'head send';
+  align-items: center;
+  justify-items: center;
+  gap: 12px 20px;
+  /* The close button keeps a column of its own on the right, clear of the faces while waiting. */
+  padding: 14px calc(64px + 22px) 14px 18px;
+  max-width: 100%;
+  max-height: 100%;
+}
+:root[data-device='phone'] .vs-card__faces { grid-area: faces; gap: 16px; }
+:root[data-device='phone'] .vs-card .vs-head { grid-area: head; gap: 10px; }
+:root[data-device='phone'] .vs-card .vs-face__pic {
+  width: 96px !important;
+  height: 96px !important;
+}
+:root[data-device='phone'] .vs-card .vs-face__side { right: -10px; bottom: -10px; --ico-size: 34px; }
+:root[data-device='phone'] .vs-card__swap,
+:root[data-device='phone'] .vs-card__vs { width: 64px; height: 64px; padding: 6px; }
+:root[data-device='phone'] .vs-card .vs-head__pic { --ico-size: 32px; }
+:root[data-device='phone'] .vs-card .vs-head__empty { width: 32px; height: 32px; }
+:root[data-device='phone'] .vs-card .vs-head__pics { gap: 4px; }
+:root[data-device='phone'] .vs-card__close {
+  top: 8px;
+  right: 8px;
+}
+:root[data-device='phone'] .btn.vs-card__send {
+  grid-area: send;
+  align-self: end;
+  min-width: 112px !important;
+  padding: 8px 16px calc(var(--px-bev) + 8px);
+}
+:root[data-device='phone'] .btn.vs-card__send .vs-icon {
+  width: 64px !important;
+  height: 64px !important;
+}
+:root[data-device='phone'] .vs-stall {
+  /* The sleeping face, the white flag and the other's pause, between the top strip and the card
+   * tray: the face on the left, the line and the big button on the right. */
+  grid-template-columns: auto auto;
+  align-content: center;
+  justify-content: center;
+  gap: 10px 48px;
+  padding-top: calc(var(--gutter-top) + var(--hud-h) + 30px);
+  padding-bottom: calc(var(--gutter-bottom) + 84px);
+}
+:root[data-device='phone'] .vs-stall__who { grid-column: 1; grid-row: 1 / span 2; }
+:root[data-device='phone'] .vs-stall .vs-face__pic {
+  width: 132px !important;
+  height: 132px !important;
+}
+:root[data-device='phone'] .vs-stall__zzz { right: -60px; top: -40px; width: 60px; height: 60px; }
+:root[data-device='phone'] .vs-stall__sign { right: -28px; top: -28px; width: 72px; height: 72px; }
+:root[data-device='phone'] .vs-stall__glass { left: -52px; top: 6px; width: 44px; height: 44px; }
+:root[data-device='phone'] .vs-stall__line.inked { grid-column: 2; grid-row: 1; align-self: end; }
+:root[data-device='phone'] .btn.vs-stall__flag,
+:root[data-device='phone'] .btn.vs-stall__play { grid-column: 2; grid-row: 2; align-self: start; }
+:root[data-device='phone'] .vs-stall:not(:has(.vs-stall__line)) .btn.vs-stall__flag,
+:root[data-device='phone'] .vs-stall:not(:has(.vs-stall__line)) .btn.vs-stall__play { grid-row: 1 / span 2; align-self: center; }
+:root[data-device='phone'] .result__panel.result__panel--versus {
+  /* The Versus result in landscape: the word on top, then the winner's and the loser's faces on the
+   * left, and the score strip over the rematch and home buttons on the right. */
+  padding: 10px 18px 12px;
+  row-gap: 6px;
+}
+:root[data-device='phone'] .vs-result {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: 'faces score' 'faces buttons' 'faces rank';
+  align-items: center;
+  justify-items: center;
+  gap: 10px 28px;
+}
+:root[data-device='phone'] .vs-result__faces { grid-area: faces; gap: 20px; }
+:root[data-device='phone'] .vs-result .vs-score { grid-area: score; }
+:root[data-device='phone'] .vs-result__buttons { grid-area: buttons; }
+:root[data-device='phone'] .vs-result .rank-up { grid-area: rank; }
+:root[data-device='phone'] .vs-result__winner .vs-face__pic {
+  width: 120px !important;
+  height: 120px !important;
+}
+:root[data-device='phone'] .vs-result__loser .vs-face__pic {
+  width: 76px !important;
+  height: 76px !important;
+}
+:root[data-device='phone'] .vs-result__crown { width: 64px; height: 64px; margin-bottom: -20px; }
+:root[data-device='phone'] .vs-score .vs-face__pic {
+  width: 48px !important;
+  height: 48px !important;
+}

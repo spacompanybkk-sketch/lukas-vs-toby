@@ -117,3 +117,38 @@
   0% { transform: translate(-50%, -40px) scale(0.4); }
   100% { transform: translate(-50%, 0) scale(1); }
 }
+:root[data-device='phone'] .fp-top {
+  /* Free Play on a phone (mobile Task 11): the hourglass or the clock in the strip's middle, the
+   * flag counter in the bar row under the strip (hud.css --ph-row), centred. */
+  gap: 6px;
+}
+:root[data-device='phone'] .fp-flags {
+  position: absolute;
+  top: calc(var(--ph-row) - var(--gutter-top));
+  left: 50%;
+  transform: translateX(-50%);
+  height: 14px;
+  gap: 4px;
+  padding: 0 6px 0 4px;
+}
+:root[data-device='phone'] .fp-flags__flag {
+  width: 18px;
+  height: 18px;
+}
+:root[data-device='phone'] .fp-flags__n {
+  height: 12px;
+}
+:root[data-device='phone'] .fp-glass-box {
+  width: var(--hud-h);
+  height: var(--hud-h);
+}
+:root[data-device='phone'] .fp-clock {
+  height: var(--hud-h);
+}
+:root[data-device='phone'] .fp-clock__icon {
+  width: 24px;
+  height: 24px;
+}
+:root[data-device='phone'] .fp-clock__time {
+  font-size: var(--hud-fs);
+}

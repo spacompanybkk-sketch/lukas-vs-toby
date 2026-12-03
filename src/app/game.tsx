@@ -14,7 +14,8 @@ import type { BattleOptions } from './BattleController';
 import { BattleSession } from './BattleSession';
 import { installDebug, installVersusDebug, markReady } from './debug';
 import { pageVersusFlow } from './pageVersus';
-import { loadSettings } from './settings';
+import { deviceDefaults, loadSettings } from './settings';
+import { isPhoneDevice } from './device';
 import type { Settings } from './settings';
 import { board } from './board';
 import { announceCloudMode } from './cloudMode';
@@ -104,8 +105,10 @@ export function mountGame(
   lvt.go = go;
   lvt.levels = LEVELS;
   let stage: Stage | null = null;
+  // Phones start at Low and may render down to half resolution; the App reads the same defaults.
+  const phone = isPhoneDevice();
   try {
-    stage = new Stage(canvas, loadSettings().quality);
+    stage = new Stage(canvas, loadSettings(undefined, deviceDefaults(phone)).quality, { phone });
   } catch (e) {
     if (!(e instanceof Error && e.message === 'webgl2-unavailable')) throw e;
   }

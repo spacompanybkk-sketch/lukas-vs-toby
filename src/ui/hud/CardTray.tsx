@@ -4,7 +4,7 @@ import type { CardVM } from '../../app/BattleController';
 import type { Faction, UnitKey } from '../../sim/types';
 import { PixelIcon } from './PixelIcon';
 import type { PixelArt } from './PixelIcon';
-import { trayLayout, useTrayLayout, CARD_ASPECT } from './trayLayout';
+import { isPhoneLayout, trayLayout, useTrayLayout, CARD_ASPECT } from './trayLayout';
 import './hud.css';
 
 export interface CardTrayProps {
@@ -54,8 +54,10 @@ export function CardTray(props: CardTrayProps) {
   const latest = useRef(props);
   latest.current = props;
   const shake = useShake(denied);
-  const layout = useTrayLayout(cards.length);
+  const layout = useTrayLayout(cards.length, { side });
   const { rows, cols } = layout;
+  // Phones: square cards (art and a price badge) and no hotkey labels (no keyboard).
+  const phone = isPhoneLayout(layout);
   const { down, click } = useMemo(() => {
     // The unit that this press selected on pointer down, so its click does not deselect it again.
     let pressSelected: UnitKey | null = null;
@@ -91,7 +93,7 @@ export function CardTray(props: CardTrayProps) {
       data-hud="tray" class={`hud-tray px pal-wood side-${side} hud-tray--rows-${rows}${shakeClass}`}
       style={{
         '--tray-cols': String(cols), '--tray-gap': `${layout.gap}px`,
-        '--card-w': `${layout.card}px`, '--card-h': `${layout.card * CARD_ASPECT}px`,
+        '--card-w': `${layout.card}px`, '--card-h': `${phone ? layout.card : layout.card * CARD_ASPECT}px`,
       }}
       role="toolbar" aria-label="Cards"
     >
@@ -99,7 +101,7 @@ export function CardTray(props: CardTrayProps) {
         {cards.map((c) => (
           <Card
             key={c.unit} card={c} side={side} selected={selected === c.unit} portrait={portraits[c.unit]}
-            onDown={down} onClick={click}
+            hotkeys={!phone} onDown={down} onClick={click}
           />
         ))}
       </div>
@@ -119,6 +121,8 @@ export function CardTray(props: CardTrayProps) {
 
 interface CardProps {
   card: CardVM; side: Faction; selected: boolean; portrait: string | undefined;
+  /** Whether the hotkey label is drawn (not on phones). */
+  hotkeys: boolean;
   onDown(unit: UnitKey): void; onClick(unit: UnitKey): void;
 }
 
@@ -131,7 +135,7 @@ class Card extends Component<CardProps> {
   override shouldComponentUpdate(next: CardProps): boolean {
     const p = this.props;
     return !(sameCard(p.card, next.card) && p.selected === next.selected && p.side === next.side
-      && p.portrait === next.portrait && p.onDown === next.onDown && p.onClick === next.onClick);
+      && p.portrait === next.portrait && p.hotkeys === next.hotkeys && p.onDown === next.onDown && p.onClick === next.onClick);
   }
 
   override render() {
@@ -177,7 +181,7 @@ export const SILHOUETTES: Record<Faction, PixelArt> = {
   },
 };
 
-function renderCard({ card, side, selected, portrait, onDown, onClick }: CardProps) {
+function renderCard({ card, side, selected, portrait, hotkeys, onDown, onClick }: CardProps) {
   const veil = rechargeStep(card.rechargeFraction);
   const cls = ['card', 'px', 'pal-side', `card--${side}`];
   if (!card.affordable) cls.push('is-disabled');
@@ -204,7 +208,7 @@ function renderCard({ card, side, selected, portrait, onDown, onClick }: CardPro
         <span class={`ico ico--${side === 'plants' ? 'sun' : 'brain'}`} aria-hidden="true" />
         <span class="card__price-num">{card.price}</span>
       </span>
-      {card.hotkey !== '' && <span class="card__hotkey" aria-hidden="true">{card.hotkey}</span>}
+      {hotkeys && card.hotkey !== '' && <span class="card__hotkey" aria-hidden="true">{card.hotkey}</span>}
       {veil > 0 && <span class="card__recharge" style={{ height: `${veil * 100}%` }} aria-hidden="true" />}
     </button>
   );

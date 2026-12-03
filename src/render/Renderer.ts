@@ -44,6 +44,13 @@ const SHADOW_BOX = { x: [-3.4, 13.4], y: [-4.6, 3.2], z: [-2.2, 7] } as const;
 const MAX_PIXEL_RATIO = 2;
 /** Frames the render scale ignores after the buffers change size, while the browser catches up. */
 const SETTLE_FRAMES = 10;
+/** The render-scale floor on phones, in tenths (0.5; spec Ruling 11). Everywhere else it stays RenderScale's own 0.6. */
+export const PHONE_MIN_TENTHS = 5;
+
+export interface RendererOptions {
+  /** The page is a phone (`isPhoneDevice()`): the render scale may go down to 0.5. */
+  phone?: boolean;
+}
 
 /**
  * n8ao 2.0.1 builds its half-resolution target with a `texture` getter that returns the
@@ -98,7 +105,7 @@ export class Renderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGLRenderer;
   private readonly composer: EffectComposer;
-  private readonly scaler = new RenderScale();
+  private readonly scaler: RenderScale;
   private quality: Quality;
   private smoothing: Smoothing;
   /** The ambient occlusion pass, at high quality only. */
@@ -118,7 +125,9 @@ export class Renderer {
   private vignette: VignetteEffect | null = null;
   private bloom: BloomEffect | null = null;
 
-  constructor(canvas: HTMLCanvasElement, quality: Quality) {
+  constructor(canvas: HTMLCanvasElement, quality: Quality, options: RendererOptions = {}) {
+    // Without `phone`, exactly as before: `new RenderScale()`, floor 0.6.
+    this.scaler = options.phone === true ? new RenderScale({ minTenths: PHONE_MIN_TENTHS }) : new RenderScale();
     this.canvas = canvas;
     this.quality = quality;
 

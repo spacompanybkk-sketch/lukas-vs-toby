@@ -137,3 +137,40 @@
   100% { opacity: 0; transform: translateX(calc(var(--hud-h) * 1.2)) scale(0.6); }
 }
 @keyframes hud-boss-shake { 0% { transform: translate(-3px, 0) rotate(-2deg); } 100% { transform: translate(3px, -2px) rotate(2deg); } }
+:root[data-device='phone'] .hud-boss {
+  /* The phone bar row (mobile Task 11, level.css): 14 px and its ink line, between the --ph-side
+   * margins; in a level the right half, beside the wave bar. */
+  top: var(--ph-row);
+  left: calc(var(--gutter-x) + var(--ph-side));
+  right: calc(var(--gutter-x) + var(--ph-side));
+  width: auto;
+  height: 14px;
+  transform: none;
+  gap: 6px;
+  --boss-h: 14px;
+}
+:root[data-device='phone'] .hud-boss__face {
+  width: 14px;
+  height: 14px;
+}
+:root[data-device='phone'] .hud-boss__face .hud-boss__face-art {
+  width: 100%;
+  height: 100%;
+}
+:root[data-device='phone'] .hud-boss__notch {
+  top: calc(var(--px-line) * -1);
+  bottom: calc(var(--px-line) * -1);
+}
+:root[data-device='phone'] .hud-boss-intro {
+  /* The entrance card stands in the strip's middle, where a boss level has no clock: the size of
+   * the strip, its tap still 64 square (::after). */
+  --intro: var(--hud-h);
+  top: calc(var(--gutter-top) - var(--ph-row));
+  bottom: auto;
+  left: calc(50% - var(--intro) / 2);
+  right: auto;
+  transform-origin: 50% 50%;
+}
+:root[data-device='phone'] .battle__boss-live.is-level .hud-boss-intro {
+  left: calc(-4px - var(--intro) / 2);
+}

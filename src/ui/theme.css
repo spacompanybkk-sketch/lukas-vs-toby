@@ -318,3 +318,24 @@ button {
     transition-duration: 1ms !important;
   }
 }
+
+:root[data-device='phone'] {
+  /* Phone tokens (spec §6.1, §5.5), set once <html data-device="phone"> is on; nothing else sees
+   * them. At 375 px tall the clamps above already sit at their minimums, so the phone values are
+   * set outright. The canvas still fills the whole screen under a notch; only the buttons and the
+   * words keep inside the gutters, which read the safe areas through four tokens a test can set. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --gutter-x: max(10px, var(--safe-l), var(--safe-r));
+  --gutter-top: max(6px, var(--safe-t));
+  --gutter-bottom: max(6px, var(--safe-b));
+
+  --hud-h: 44px;
+  --btn-h: 52px;
+  --btn-big-h: 64px;
+  --panel-pad: 12px;
+  --fs-big: 26px;
+  --fs-huge: 40px;
+}

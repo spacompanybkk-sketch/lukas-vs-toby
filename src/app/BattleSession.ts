@@ -22,6 +22,7 @@ import { BattleSpeed, lessonShowing } from './speed';
 import type { InputTarget, Picked, Tile } from './input';
 import { FeelClock } from './Stage';
 import type { Director, StageLike } from './Stage';
+import type { ScreenShares } from '../render/CameraRig';
 
 /** Seconds of the opening camera move, before the READY and FIGHT! banners. */
 export const INTRO_SECONDS = 1.8;
@@ -322,6 +323,14 @@ export class BattleSession implements Director, InputTarget {
     this.controller.dispose(); // the link may live on (its owner disposes of it): it no longer reaches this battle
     this.stage.release(this);
     this.detach();
+  }
+
+  /**
+   * Phones: the battle HUD takes `hud` of the screen (`phoneHudFree`), so the lawn shot is fitted
+   * around it; null when the HUD goes. Passed to the stage, which ignores it off a phone.
+   */
+  fitPhoneHud(hud: ScreenShares | null): void {
+    this.stage.fitPhoneHud?.(hud);
   }
 
   // ---- Test hooks ----------------------------------------------------------------------------

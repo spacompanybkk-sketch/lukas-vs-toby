@@ -1,10 +1,10 @@
 import type { PerspectiveCamera, Scene } from 'three';
 import type { WorldKey } from '../data/worlds';
 import { GameLoop } from '../game/GameLoop';
-import type { CameraRig } from '../render/CameraRig';
+import type { CameraRig, ScreenShares } from '../render/CameraRig';
 import { Effects } from '../render/fx/Effects';
 import { Particles } from '../render/fx/Particles';
-import { Renderer, type Quality } from '../render/Renderer';
+import { Renderer, type Quality, type RendererOptions } from '../render/Renderer';
 import type { Feel } from '../render/battle/types';
 import { disposeModels } from '../render/voxel/build';
 import { seededRandom } from '../render/world/boxes';
@@ -93,6 +93,11 @@ export interface StageLike {
    * goes back to the Backyard with no twist, so only a battle in another world calls this.
    */
   setWorld(world: WorldKey, lawn: LawnConfig): void;
+  /**
+   * Phones: the lawn shot fitted around the phone battle HUD, which takes `hud` of the screen
+   * (`phoneHudFree`); null goes back to today's shot. Absent, or off a phone, nothing happens.
+   */
+  fitPhoneHud?(hud: ScreenShares | null): void;
 }
 
 /**
@@ -146,11 +151,14 @@ export class Stage implements StageLike {
   private disposed = false;
   /** The world asked for, put on at the next frame (so a hand-over and a new battle's world cost one rebuild at most). */
   private readonly wanted = new WorldWanted();
+  /** The page is a phone (`options.phone`): only then does `fitPhoneHud` move the camera. */
+  private readonly phone: boolean;
 
-  /** Throws `Error('webgl2-unavailable')` when the browser cannot draw. */
-  constructor(canvas: HTMLCanvasElement, quality: Quality) {
+  /** Throws `Error('webgl2-unavailable')` when the browser cannot draw. `options.phone` goes to the Renderer. */
+  constructor(canvas: HTMLCanvasElement, quality: Quality, options: RendererOptions = {}) {
     this.canvas = canvas;
-    this.renderer = new Renderer(canvas, quality);
+    this.phone = options.phone === true;
+    this.renderer = new Renderer(canvas, quality, options);
     this.renderer.scene.add(this.sky.group, this.lawn.group, this.particles.object, this.fx.group);
     this.loop = new GameLoop({
       step: () => this.current?.step(),
@@ -212,6 +220,16 @@ export class Stage implements StageLike {
 
   setWorld(world: WorldKey, lawn: LawnConfig): void {
     this.wanted.want(world, lawn);
+  }
+
+  /**
+   * Phones only (spec §6.3): from now on the lawn shot is the phone's, fitted around the battle
+   * HUD that takes `hud` of the screen; it lasts through resizes (the Renderer's `frameLawn`
+   * re-fits it) until null puts today's shot back. A Stage without the phone flag ignores it.
+   */
+  fitPhoneHud(hud: ScreenShares | null): void {
+    if (!this.phone) return;
+    this.rig.framePhoneLawn(this.camera.aspect, hud);
   }
 
   /** Puts the world asked for on now rather than at the next frame (tools and tests). */

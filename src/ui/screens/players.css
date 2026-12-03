@@ -331,3 +331,90 @@
 .fake-badge { position: absolute; left: var(--gutter-x); bottom: var(--gutter-bottom); width: 48px; height: 48px; padding: 5px; z-index: 3; pointer-events: none; }
 .fake-badge svg { display: block; width: 100%; height: 100%; }
 .home.is-leaving .btn { filter: grayscale(0.7) brightness(0.8); }
+
+:root[data-device='phone'] .create {
+  /* Phone new player (spec §6.5): the layer is a size container (no viewport height on phones,
+   * spec §5.2), and the steps use its whole height: the back button sits in a corner beside them. */
+  container-type: size;
+  padding-top: var(--gutter-top);
+}
+:root[data-device='phone'] .create[data-step='picture'] {
+  /* The twenty pictures: five across, four down (plants on the first two rows, zombies on the
+   * last two), as big as the height allows (about 80 at 375, 90 at 430), right of the back button. */
+  padding-left: calc(var(--gutter-x) + 2 * var(--btn-h) + 8px);
+}
+:root[data-device='phone'] .pick-grid {
+  --pick: min(112px, calc((100cqh - 3 * 8px - 4 * var(--px-lip)) / 4));
+  grid-template-columns: repeat(5, var(--pick));
+  gap: 8px;
+}
+:root[data-device='phone'] .name-step {
+  /* The name: the picture and the name in one row at the top (beside the back button), the boxy
+   * keyboard under them as wide as the screen allows. Its keys stay at least 56 like the number
+   * keys (the fourth row is the widest: six letters and two double keys). */
+  --name-top: 56px;
+  gap: 8px;
+}
+:root[data-device='phone'] .name-step__pic {
+  width: var(--name-top);
+}
+:root[data-device='phone'] .name-field {
+  width: clamp(260px, 44cqw, 420px);
+  height: var(--name-top);
+  padding: 0 14px;
+}
+:root[data-device='phone'] .keyboard {
+  --kb: min(72px, calc((100cqh - var(--name-top) - 8px - 3 * 6px) / 4), calc((100cqw - 7 * 5px - 16px) / 10));
+  gap: 6px;
+}
+:root[data-device='phone'] .keyboard__row {
+  gap: 5px;
+}
+:root[data-device='phone'] .problem {
+  /* No connection / no room: a smaller picture, so it, try again and the guest Play fit in 375. */
+  width: 150px;
+  height: 150px;
+  padding: 18px;
+}
+:root[data-device='phone'] .create .stack {
+  gap: 10px;
+}
+:root[data-device='phone'] .pinpad__left {
+  /* The number pad's left column: tighter, so typing a number again (the head, the done row, the
+   * arrow down, Again! and the boxes) fits in 375 even with a grown-up's words under the picture. */
+  gap: 8px;
+}
+:root[data-device='phone'] .pinpad--repeat .pad-head__pic,
+:root[data-device='phone'] .pinpad--repeat .grown__confirm .pad-head__pic {
+  width: 72px;
+}
+:root[data-device='phone'] .pinpad .pin-done .pin-done__arrow {
+  width: calc(var(--key) * 0.5);
+  height: calc(var(--key) * 0.5);
+}
+:root[data-device='phone'] .grown__panel {
+  /* Grown-ups: the panel's height is its layer's (spec §5.2), never the viewport's. */
+  max-height: 100%;
+}
+:root[data-device='phone'] .grown__lock {
+  /* The grown-ups' lock picture: its padding was a share of the column's width, which left no room
+   * for the padlock once the words under it grew (a blank stone square). Sized from the square. */
+  padding: 0;
+}
+:root[data-device='phone'] .pinpad .grown__lock svg.pixel-icon {
+  width: 62%;
+  height: 62%;
+}
+:root[data-device='phone'] .pinpad--repeat .grown__confirm-x {
+  /* Typing a new number again: the tick sits on the smaller picture's corner as a badge. */
+  top: -8px;
+  right: auto;
+  left: calc(50% + 18px);
+  width: 40px !important;
+  height: 40px !important;
+}
+:root[data-device='phone'] .grown__warn .grown__warn-me {
+  /* The child's picture on the warning keeps its size beside the crossed coins and the tablet. */
+  flex: none;
+  width: 84px;
+}

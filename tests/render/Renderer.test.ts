@@ -1,6 +1,19 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
-import { Renderer, fixHalfResTarget } from '../../src/render/Renderer';
+import { describe, expect, it, vi } from 'vitest';
+import { PHONE_MIN_TENTHS, Renderer, fixHalfResTarget } from '../../src/render/Renderer';
+
+/** The arguments of every RenderScale built, in order (the real class, only watched). */
+const scalesMade = vi.hoisted(() => [] as unknown[][]);
+vi.mock('../../src/render/RenderScale', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/render/RenderScale')>();
+  class WatchedRenderScale extends real.RenderScale {
+    constructor(...args: ConstructorParameters<typeof real.RenderScale>) {
+      super(...args);
+      scalesMade.push(args);
+    }
+  }
+  return { ...real, RenderScale: WatchedRenderScale };
+});
 
 describe('Renderer without a usable WebGL2 context', () => {
   it('throws webgl2-unavailable when the browser gives no WebGL2 context', () => {
@@ -84,3 +97,27 @@ describe('fixHalfResTarget', () => {
     expect(() => fixHalfResTarget({ depthDownsampleTarget: null })).not.toThrow();
   });
 });
+
+describe('Renderer render-scale floor (mobile Task 7)', () => {
+  /** Builds a Renderer on a canvas with no WebGL2 (it throws after building its scaler) and returns the scaler's arguments. */
+  function scalerArgs(build: (canvas: HTMLCanvasElement) => Renderer): unknown[] {
+    const canvas = document.createElement('canvas');
+    canvas.getContext = (() => null) as typeof canvas.getContext;
+    scalesMade.length = 0;
+    expect(() => build(canvas)).toThrowError(/^webgl2-unavailable$/);
+    expect(scalesMade).toHaveLength(1);
+    return scalesMade[0] as unknown[];
+  }
+
+  it('without phone builds its scaler exactly as today: new RenderScale() with no arguments', () => {
+    expect(scalerArgs((c) => new Renderer(c, 'high'))).toEqual([]);
+    expect(scalerArgs((c) => new Renderer(c, 'low', {}))).toEqual([]);
+    expect(scalerArgs((c) => new Renderer(c, 'medium', { phone: false }))).toEqual([]);
+  });
+
+  it('on a phone passes the 0.5 floor', () => {
+    expect(PHONE_MIN_TENTHS).toBe(5);
+    expect(scalerArgs((c) => new Renderer(c, 'low', { phone: true }))).toEqual([{ minTenths: 5 }]);
+  });
+});
+

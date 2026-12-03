@@ -1,4 +1,5 @@
 import { installDebug, markReady } from '../app/debug';
+import { isPhoneDevice } from '../app/device';
 import { BALANCE } from '../data/balance';
 import { GameLoop, STEPS_PER_SECOND } from '../game/GameLoop';
 import { BattleView } from '../render/battle/BattleView';
@@ -39,7 +40,9 @@ const MAX_UNITS = 600;
 const WARM_UP_FRAMES = 6;
 export async function mount(canvas: HTMLCanvasElement, params: URLSearchParams): Promise<() => void> {
   const asked = params.get('quality') as Quality | null;
-  const renderer = new Renderer(canvas, asked && QUALITIES.includes(asked) ? asked : 'high');
+  // On a phone page (data-device="phone"; plan Task 16, the phone perf proxy) the render scale may go
+  // down to 0.5, as in the game; without the attribute the Renderer is built exactly as before.
+  const renderer = new Renderer(canvas, asked && QUALITIES.includes(asked) ? asked : 'high', isPhoneDevice() ? { phone: true } : undefined);
   const lawn = new Lawn();
   const sky = new Sky();
   renderer.scene.add(sky.group, lawn.group);

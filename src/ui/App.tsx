@@ -4,7 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Ref } from 'preact';
 import { BattleController } from '../app/BattleController';
 import type { BattleOptions } from '../app/BattleController';
-import { loadSettings, saveSettings } from '../app/settings';
+import { deviceDefaults, loadSettings, saveSettings } from '../app/settings';
+import { isPhoneDevice } from '../app/device';
+import { browserFullscreenEnv, phoneFullscreen } from '../app/fullscreen';
 import type { Settings } from '../app/settings';
 import { session as players } from '../app/session';
 import { go, screen, startFreePlay, startLevel } from '../app/store';
@@ -23,6 +25,7 @@ import type { RankUp } from '../app/board';
 import { applyBattleResult, rewardFor } from '../progress/rewards';
 import { TICKS_PER_SECOND } from '../sim/types';
 import { SettingsPanel } from './SettingsPanel';
+import { InstallGuide, installGuideAtLoad } from './InstallGuide';
 import { Unsupported } from './Unsupported';
 import { FpsReadout } from './hud/FpsReadout';
 import type { FpsStats } from './hud/FpsReadout';
@@ -140,9 +143,11 @@ const ACTIVATION_EVENTS = ['pointerup', 'touchend', 'click', 'keydown'] as const
 
 /**
  * Touch housekeeping for iPad Safari: an (empty) touchstart listener makes `:active` work, so
- * buttons visibly press; pinch gestures are cancelled so the page never zooms. `onGesture` is
+ * buttons visibly press; pinch gestures are cancelled so the page never zooms (and on a phone a
+ * long press opens no menu). `onGesture` is
  * offered every activation for as long as the app is mounted: Safari can suspend the audio at any
- * time, and only a gesture may resume it.
+ * time, and only a gesture may resume it. On a phone (only) the same activation also asks for
+ * full screen (Android; `phoneFullscreen` does nothing where the browser cannot).
  */
 function useTouchHousekeeping(onGesture: (() => boolean | Promise<boolean>) | undefined): void {
   const callback = useRef(onGesture);
@@ -153,7 +158,10 @@ function useTouchHousekeeping(onGesture: (() => boolean | Promise<boolean>) | un
     // One tap fires pointerup, touchend and click: while an answer is still on its way, the
     // later events of the same tap are not offered again.
     let waiting = false;
+    const phone = isPhoneDevice();
+    const fullscreen = phone ? phoneFullscreen(browserFullscreenEnv()) : null;
     const gesture = (): void => {
+      fullscreen?.onGesture();
       const cb = callback.current;
       if (waiting || cb === undefined) return;
       let result: boolean | Promise<boolean>;
@@ -173,8 +181,12 @@ function useTouchHousekeeping(onGesture: (() => boolean | Promise<boolean>) | un
     };
     document.addEventListener('touchstart', noop, { passive: true });
     document.addEventListener('gesturestart', noGesture);
+    // Phones only: a long press fires `contextmenu`, which on Android opens a menu over a picture
+    // ("Download image", "Share"). Nothing in the game has a menu, so none opens.
+    if (phone) document.addEventListener('contextmenu', noGesture);
     for (const name of ACTIVATION_EVENTS) document.addEventListener(name, gesture, true);
     return () => {
+      if (phone) document.removeEventListener('contextmenu', noGesture);
       for (const name of ACTIVATION_EVENTS) document.removeEventListener(name, gesture, true);
       document.removeEventListener('touchstart', noop);
       document.removeEventListener('gesturestart', noGesture);
@@ -187,9 +199,18 @@ export function App({ createSession: given, portraits, boys, onSettingsChange, o
   const createSession = given ?? (import.meta.env.DEV ? hudOnlySession : missingSession);
   const s = screen.value;
   const portrait = usePortrait();
-  const [settings, setSettings] = useState<Settings>(loadSettings);
+  // Phones start at Low when nothing is saved (the Stage in game.tsx reads the same defaults).
+  const [settings, setSettings] = useState<Settings>(() => loadSettings(undefined, deviceDefaults(isPhoneDevice())));
   const [settingsOpen, setSettingsOpen] = useState(false);
   useTouchHousekeeping(onGesture);
+  // iPhone browser tab only (phones only; nothing is read without data-device): the install guide
+  // stands in for the Title until ▶, or until the page moves on from the Title by itself.
+  // Read once: the Title's full-screen button opens the guide again on such a page only.
+  const [installable] = useState(installGuideAtLoad);
+  const [installGuide, setInstallGuide] = useState(installable);
+  useEffect(() => {
+    if (installGuide && s.name !== 'title') setInstallGuide(false);
+  }, [installGuide, s.name]);
   const phase = versus?.phase.value ?? null;
   const incoming = versus?.incoming.value ?? null;
   useVersusRouting(versus, phase);
@@ -216,7 +237,12 @@ export function App({ createSession: given, portraits, boys, onSettingsChange, o
   let body;
   switch (s.name) {
     case 'title':
-      body = <Title onSettings={() => setSettingsOpen(true)} canRejoin={versus?.canRejoin} onRejoin={() => versus?.rejoin()} />;
+      body = installGuide
+        ? <InstallGuide onPlay={() => setInstallGuide(false)} />
+        : <Title
+            onSettings={() => setSettingsOpen(true)} canRejoin={versus?.canRejoin} onRejoin={() => versus?.rejoin()}
+            onFullScreen={installable ? () => setInstallGuide(true) : undefined}
+          />;
       break;
     case 'players':
       body = <Players portraits={portraits} login={s.login} />;

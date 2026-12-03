@@ -1,7 +1,7 @@
-import { render } from 'preact';
 import { browserSessionStorage, loadChunk, showChunkFallback, type ChunkLoadDeps } from './app/chunkLoad';
-import { debugEnabled, installDebug } from './app/debug';
-import { isPhone, readDeviceFacts } from './app/phone';
+import { installDebug } from './app/debug';
+import { applyDeviceClass } from './app/device';
+import { readDeviceFacts } from './app/phone';
 // The base stylesheet (tokens, fonts, .btn, .px, palettes) loads with the entry, as a <link> in the
 // page head, so it comes BEFORE the game chunk's own stylesheet, as it did when there was one
 // bundle. Imported only from the lazy chunks, it became a shared chunk that Vite inserted after the
@@ -21,13 +21,9 @@ const chunkDeps: ChunkLoadDeps = {
   showFallback: () => showChunkFallback(document, reload),
 };
 
-// Decided before anything else loads: on a phone only the notice is shown. The game (3D scene,
-// audio, cloud client) is a separate chunk that a phone never fetches. `?debug` skips the notice.
-if (!debugEnabled(import.meta.env.DEV, location.search) && isPhone(readDeviceFacts())) {
-  void loadChunk(() => import('./ui/PhoneNotice'), ({ PhoneNotice }) => {
-    document.getElementById('game')?.remove(); // no canvas, so never a WebGL context
-    render(<PhoneNotice />, document.getElementById('ui') as HTMLElement);
-  }, chunkDeps, window);
-} else {
-  void loadChunk(() => import('./app/startGame'), ({ startGame }) => startGame(), chunkDeps, window);
-}
+// Decided once, before any chunk loads: a phone gets `<html data-device="phone">`, and every phone
+// difference (CSS under `:root[data-device='phone']`, JS through `isPhoneDevice`) hangs off it.
+// Every device gets the game.
+applyDeviceClass(readDeviceFacts(), document);
+
+void loadChunk(() => import('./app/startGame'), ({ startGame }) => startGame(), chunkDeps, window);

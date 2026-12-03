@@ -36,7 +36,7 @@ export function Belt(props: BeltProps) {
   const { cards, slots, selected, portraits, side, denied, shovel = false, onShovel } = props;
   const latest = useRef(props);
   latest.current = props;
-  const layout = useTrayLayout(slots);
+  const layout = useTrayLayout(slots, { side, belt: true });
   const shake = useShake(denied);
   const { down, click } = useMemo(() => {
     let pressSelected: number | null = null;

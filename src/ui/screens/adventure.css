@@ -258,3 +258,84 @@
 .map__trophy:active .map__trophy-pic { translate: 0 2px; filter: brightness(var(--press-dim)); }
 /* While an ending plays over the map, the map's own pictures step aside. */
 .map.is-ending > * { visibility: hidden; }
+
+:root[data-device='phone'] .play {
+  /* The Play menu and the side pictures size from the layer itself (spec §5.2: no viewport height on
+   * phones): it is a size container, so 100cqw/100cqh are the room inside the gutters. */
+  container-type: size;
+}
+:root[data-device='phone'] .play__modes {
+  /* Phone Play menu (spec §6.5): the four mode tiles in one row across the screen, as big as the
+   * width allows (about 150 at 667, 175 at 844, 185 at 932), never under the kid rule's 64. The
+   * gap and the padding leave room for a guest's padlock badge, which pokes out of a tile's top
+   * right corner. */
+  --play-gap: 14px;
+  --play-tile: max(64px, min(190px, calc((100cqw - 3 * var(--play-gap) - 14px) / 4)));
+  gap: var(--play-gap);
+  padding: 14px 14px 0 0;
+}
+:root[data-device='phone'] .play__mode {
+  width: var(--play-tile);
+  height: var(--play-tile);
+}
+:root[data-device='phone'] .play__lock {
+  right: -12px;
+  top: -12px;
+  padding: 4px;
+}
+:root[data-device='phone'] .play__lock-pic { width: 34px; }
+:root[data-device='phone'] .play__lock-icon { width: 30px !important; height: 30px !important; }
+:root[data-device='phone'] .play__mode-mark { padding: 6px; }
+:root[data-device='phone'] .play__side {
+  /* The two side pictures: as tall as the layer leaves under the back button and the mode mark. */
+  width: clamp(160px, calc(100cqh - 2 * (var(--btn-h) + 12px)), 260px);
+  height: clamp(160px, calc(100cqh - 2 * (var(--btn-h) + 12px)), 260px);
+}
+:root[data-device='phone'] .card-veil {
+  /* The level card on a phone: its layer's height (spec §5.2), tighter rows, and the
+   * close button inside the card's corner instead of over its edge (the edge is the screen's). */
+  overflow: hidden;
+}
+:root[data-device='phone'] .lcard {
+  width: min(600px, 100%);
+  max-height: 100%;
+  padding: 8px 12px 10px;
+  gap: 6px;
+}
+:root[data-device='phone'] .lcard__close { right: 6px; top: 6px; }
+:root[data-device='phone'] .lcard__head { gap: 10px; }
+:root[data-device='phone'] .lcard__kind { width: 56px; height: 56px; padding: 6px; }
+:root[data-device='phone'] .lcard__n { height: 40px; }
+:root[data-device='phone'] .lcard__twist { width: 40px; height: 40px; padding: 4px; }
+:root[data-device='phone'] .lcard__row { gap: 4px; padding: 4px; }
+:root[data-device='phone'] .lcard__pic,
+:root[data-device='phone'] .lcard__boss { width: 42px; }
+:root[data-device='phone'] .lcard__boss { height: 42px; }
+:root[data-device='phone'] .lcard__vs { width: 32px; height: 32px; }
+:root[data-device='phone'] .lcard__stars { gap: 14px; }
+:root[data-device='phone'] .lcard__star { gap: 2px; }
+:root[data-device='phone'] .lcard__star-icon { width: 34px !important; height: 34px !important; }
+:root[data-device='phone'] .goal { width: 60px; gap: 2px; }
+:root[data-device='phone'] .goal__icon { width: 56% !important; }
+:root[data-device='phone'] .goal__bar { height: 14px; }
+:root[data-device='phone'] .lcard__plus { width: 26px; height: 26px; }
+:root[data-device='phone'] .lcard__bow { width: 56px !important; height: 28px !important; }
+:root[data-device='phone'] .lcard__gift { width: 56px; padding: 6px; }
+:root[data-device='phone'] .lcard__foot { gap: 14px; }
+:root[data-device='phone'] .lcard__faces { gap: 10px; }
+:root[data-device='phone'] .lcard__face,
+:root[data-device='phone'] .lcard__teach { width: 64px; }
+:root[data-device='phone'] .lcard__btn-pic { width: 34px; height: 34px; }
+:root[data-device='phone'] .lcard__teach svg { width: 30px; }
+:root[data-device='phone'] .lcard__btn-name { font-size: 11px; }
+:root[data-device='phone'] .lcard__play { min-width: 150px; }
+:root[data-device='phone'] .lcard--locked { width: min(420px, 100%); }
+:root[data-device='phone'] .lcard__padlock { width: 52px; height: 52px; }
+:root[data-device='phone'] .lcard__go-arrow { width: 44px !important; height: 44px !important; }
+:root[data-device='phone'] .lcard__go-kind { width: 44px; height: 44px; }
+:root[data-device='phone'] .lcard__go-n { height: 36px; }
+:root[data-device='phone'] .map__arrow--next {
+  /* Task 14: the padlock on the way to a locked island hangs 10 px off the arrow's corner, so the
+   * arrow steps in by as much and the padlock stays inside the gutters. */
+  right: calc(var(--gutter-x) + 10px);
+}

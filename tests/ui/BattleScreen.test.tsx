@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
 import { signal } from '@preact/signals';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import type { CardVM, HudSignals } from '../../src/app/BattleController';
+import type { CardVM, EndlessSignals, HudSignals, LevelHudInfo } from '../../src/app/BattleController';
+import { ADVENTURE } from '../../src/adventure/rewards';
+import { PHONE_HUD_BAR, phoneHudFree, phoneTrayLayout, type Viewport } from '../../src/ui/hud/trayLayout';
 import { DEFAULT_SETTINGS } from '../../src/app/settings';
 import type { Faction, UnitKey } from '../../src/sim/types';
 import { BANNER_MS, BattleScreen } from '../../src/ui/screens/BattleScreen';
@@ -310,5 +313,168 @@ describe('BattleScreen powers from the controller (wiring B)', () => {
     expect(root.querySelector('.hero-banner')).toBeNull();
     act(() => { banner.value = { side: 'plants', n: 2 }; });
     expect(need('.hero-banner').querySelector('img')?.getAttribute('src')).toBe('lukas.png');
+  });
+});
+
+describe('BattleScreen on a phone: the powers column (mobile Task 8)', () => {
+  const setViewport = (width: number, height: number): void => {
+    act(() => {
+      (window as unknown as { happyDOM: { setViewport(v: { width: number; height: number }): void } }).happyDOM.setViewport({ width, height });
+      window.dispatchEvent(new Event('resize'));
+    });
+  };
+  afterEach(() => {
+    delete document.documentElement.dataset.device;
+    setViewport(1024, 768);
+  });
+
+  for (const side of ['plants', 'zombies'] as const) {
+    it(`${side}: the column sits on the player's edge above the bar, with the phone hero and spell sizes`, () => {
+      document.documentElement.dataset.device = 'phone';
+      setViewport(667, 375);
+      const s = fakeSession();
+      (s.controller as { playerFaction: Faction }).playerFaction = side;
+      mount(s, {
+        hero: signal({ ready: true, fraction: 1 }), onHero: vi.fn(),
+        spells: signal([{ key: 'thunderbolt', ready: true, fraction: 1 }]), spellSelected: signal<string | null>(null), onSpell: vi.fn(),
+      });
+      const bottom = need('.battle__bottom');
+      const col = need('.battle__powers');
+      expect(bottom.contains(col)).toBe(true);
+      expect(col.classList.contains(`side-${side}`)).toBe(true);
+      expect(bottom.style.getPropertyValue('--bar-hero')).toBe('64px');
+      expect(bottom.style.getPropertyValue('--bar-spell')).toBe('48px');
+      // The column's bottom sits this far above the bar's top (phoneTrayLayout: bar.top - column.bottom).
+      const lift = parseFloat(bottom.style.getPropertyValue('--col-lift'));
+      expect(lift).toBeGreaterThanOrEqual(8);
+      expect(bottom.style.getPropertyValue('--col-w')).toBe('64px');
+    });
+  }
+
+  it('without the phone mark the bar carries no column properties', () => {
+    setViewport(667, 375);
+    mount(fakeSession(), { hero: signal({ ready: true, fraction: 1 }), onHero: vi.fn() });
+    const bottom = need('.battle__bottom');
+    expect(bottom.style.getPropertyValue('--col-lift')).toBe('');
+    expect(bottom.style.getPropertyValue('--col-w')).toBe('');
+  });
+
+  describe('fits the camera around the phone HUD (mobile Task 9)', () => {
+    /** The window as useViewport reads it in happy-dom: no gutter tokens, so the probe's defaults. */
+    const at = (width: number, height: number): Viewport => ({ width, height, gutterX: 12, gutterBottom: 10 });
+    const fitted = (s: BattleSessionLike & { fitPhoneHud: Mock }): unknown[] => s.fitPhoneHud.mock.calls.map(([h]) => h);
+    const withFit = (): BattleSessionLike & { fitPhoneHud: Mock } => Object.assign(fakeSession(), { fitPhoneHud: vi.fn() });
+    const level = (over: Partial<LevelHudInfo>): LevelHudInfo => ({
+      mode: 'battle', goalSeconds: null, clockStars: false, lastWave: 0, flags: [], enemy: 'zombies',
+      belt: false, noEnergy: false, heroHidden: false, ...over,
+    });
+
+    for (const side of ['plants', 'zombies'] as const) {
+      it(`${side}: hands the session the HUD's free shares for this window and hand`, () => {
+        document.documentElement.dataset.device = 'phone';
+        setViewport(667, 375);
+        const s = withFit();
+        (s.controller as { playerFaction: Faction }).playerFaction = side;
+        mount(s);
+        expect(fitted(s).at(-1)).toEqual(phoneHudFree(at(667, 375), phoneTrayLayout(2, at(667, 375), { side, belt: false })));
+      });
+    }
+
+    it('re-fits when the window changes and when the hand changes', () => {
+      document.documentElement.dataset.device = 'phone';
+      setViewport(667, 375);
+      const s = withFit();
+      mount(s);
+      setViewport(932, 430);
+      expect(fitted(s).at(-1)).toEqual(phoneHudFree(at(932, 430), phoneTrayLayout(2, at(932, 430))));
+      act(() => {
+        s.controller.hud.cards.value = Array.from({ length: 10 }, () => card('peashooter'));
+      });
+      expect(fitted(s).at(-1)).toEqual(phoneHudFree(at(932, 430), phoneTrayLayout(10, at(932, 430))));
+    });
+
+    it('counts the bar row under the strip: 20 px for a goal bar, a boss bar or both (side by side on phones, Task 11)', () => {
+      document.documentElement.dataset.device = 'phone';
+      setViewport(667, 375);
+      const view = at(667, 375);
+      const free = (bars: number): unknown => phoneHudFree(view, phoneTrayLayout(2, view), bars);
+      const cases: [LevelHudInfo | null, number][] = [
+        [null, 0],
+        [level({ goalSeconds: 90 }), PHONE_HUD_BAR],
+        [level({ lastWave: 3 }), PHONE_HUD_BAR],
+        [level({ mode: 'boss' }), PHONE_HUD_BAR],
+        [level({ mode: 'boss', lastWave: 2 }), PHONE_HUD_BAR],
+      ];
+      expect(PHONE_HUD_BAR).toBe(20);
+      for (const [info, bars] of cases) {
+        const s = withFit();
+        (s.controller as { level?: LevelHudInfo | null }).level = info;
+        mount(s);
+        expect(fitted(s).at(-1)).toEqual(free(bars));
+        act(() => render(null, root));
+      }
+    });
+
+    for (const mode of ['survive', 'breakthrough'] as const) {
+      it(`a Free Play ${mode} run counts its flag counter's row under the strip (Task 11)`, () => {
+        document.documentElement.dataset.device = 'phone';
+        setViewport(667, 375);
+        const view = at(667, 375);
+        const s = withFit();
+        (s.controller as { endless?: EndlessSignals | null }).endless = {
+          mode, cards: ['peashooter'], wave: signal(3), nextWave: signal(6), clock: signal(80), banner: signal(null), bonus: signal(0), quit: signal(false),
+        };
+        mount(s);
+        expect(fitted(s).at(-1)).toEqual(phoneHudFree(view, phoneTrayLayout(2, view), PHONE_HUD_BAR));
+      });
+    }
+
+    it('a conveyor level fits the camera around the belt (5 slots, taller than the tray) and its wave bar', () => {
+      document.documentElement.dataset.device = 'phone';
+      setViewport(667, 375);
+      const view = at(667, 375);
+      const s = withFit();
+      (s.controller as { level?: LevelHudInfo | null }).level = level({ mode: 'conveyor', belt: true, lastWave: 3 });
+      mount(s);
+      const belt = phoneTrayLayout(ADVENTURE.beltSlots, view, { side: 'plants', belt: true });
+      expect(belt.bar.top).toBeLessThan(phoneTrayLayout(ADVENTURE.beltSlots, view, { side: 'plants' }).bar.top);
+      expect(fitted(s).at(-1)).toEqual(phoneHudFree(view, belt, PHONE_HUD_BAR));
+    });
+
+    it('counts a boss bar passed in (the bosses task slot) too', () => {
+      document.documentElement.dataset.device = 'phone';
+      setViewport(667, 375);
+      const view = at(667, 375);
+      const s = withFit();
+      act(() => render(
+        <BattleScreen session={s} bossBar={<i />} settings={DEFAULT_SETTINGS} onSettingsChange={vi.fn()} onRestart={vi.fn()} onQuit={onQuit} />,
+        root,
+      ));
+      expect(fitted(s).at(-1)).toEqual(phoneHudFree(view, phoneTrayLayout(2, view), PHONE_HUD_BAR));
+    });
+
+    it('puts the plain shot back when the battle screen goes', () => {
+      document.documentElement.dataset.device = 'phone';
+      setViewport(667, 375);
+      const s = withFit();
+      mount(s);
+      act(() => render(null, root));
+      expect(fitted(s).at(-1)).toBeNull();
+    });
+
+    it('without the phone mark never touches the camera', () => {
+      setViewport(667, 375);
+      const s = withFit();
+      mount(s);
+      setViewport(932, 430);
+      act(() => render(null, root));
+      expect(s.fitPhoneHud).not.toHaveBeenCalled();
+    });
+  });
+
+  it('hud.css places the column on the player edge, phone-scoped', () => {
+    const css = readFileSync(`${process.cwd()}/src/ui/hud/hud.css`, 'utf8');
+    expect(css).toMatch(/:root\[data-device='phone'\] \.battle__powers \{[^}]*position: absolute;[^}]*bottom: calc\(100% \+ var\(--col-lift\)\);[^}]*flex-direction: column;/);
+    expect(css).toMatch(/:root\[data-device='phone'\] \.battle__powers\.side-zombies \{[^}]*right: 0;/);
   });
 });

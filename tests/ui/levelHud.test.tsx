@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,7 @@ import { levelOptions, prepareLevel } from '../../src/app/levelSession';
 import type { LevelOutcome } from '../../src/app/levelSession';
 import { newSave } from '../../src/progress/save';
 import { Belt } from '../../src/ui/hud/Belt';
+import { phoneTrayLayout } from '../../src/ui/hud/trayLayout';
 import { CLOCK_STEPS, ClockGoal, clockLeft } from '../../src/ui/hud/ClockGoal';
 import { ResultOverlay, STAR_FIRST_MS, STAR_PITCH, STAR_STAGGER_MS } from '../../src/ui/hud/ResultOverlay';
 import { WaveBar, waveProgress } from '../../src/ui/hud/WaveBar';
@@ -458,5 +460,37 @@ describe('the level result', () => {
     show(<ResultOverlay {...base} level={{ ...win, coins: 0, newStars: 0, unlocked: null }} />);
     wait(5000);
     expect(q('[data-coins-earned]')).toBeNull();
+  });
+});
+
+describe('a conveyor level on a phone (mobile Task 8)', () => {
+  // The window size as it was before each test here, put back after it, so a block added below
+  // this one never runs at a phone's size (Task 8 review, Minor 4).
+  let innerW: PropertyDescriptor | undefined;
+  let innerH: PropertyDescriptor | undefined;
+  beforeEach(() => {
+    innerW = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+    innerH = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+  });
+  afterEach(() => {
+    delete document.documentElement.dataset.device;
+    if (innerW) Object.defineProperty(window, 'innerWidth', innerW);
+    if (innerH) Object.defineProperty(window, 'innerHeight', innerH);
+  });
+
+  it('the belt is the bar: the column keeps clear of the taller belt, from the same layout as the belt\'s cards', () => {
+    document.documentElement.dataset.device = 'phone';
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 667 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 375 });
+    const { s } = levelSession('p1-5');
+    screen(s);
+    const belt = need('[data-hud="belt"]');
+    // happy-dom loads no CSS, so the gutters read as the defaults (12 / 10).
+    const l = phoneTrayLayout(ADVENTURE.beltSlots, { width: 667, height: 375, gutterX: 12, gutterBottom: 10 }, { side: 'plants', belt: true });
+    expect(belt.style.getPropertyValue('--card-w')).toBe(`${l.card}px`);
+    const bottom = need('.battle__bottom');
+    expect(parseFloat(bottom.style.getPropertyValue('--col-lift'))).toBeCloseTo(l.bar.top - l.column.bottom, 5);
+    const css = readFileSync(`${process.cwd()}/src/ui/hud/level.css`, 'utf8');
+    expect(css).toMatch(/:root\[data-device='phone'\] \.hud-belt \{[^}]*--card-h: var\(--card-w\);/);
   });
 });
