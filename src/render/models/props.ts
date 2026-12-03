@@ -391,6 +391,40 @@ function sporeBombGeometry(): BufferGeometry {
   });
 }
 
+/** King Sunflower's seed: longest edge (tiles), its trail of gold dust and how fast it rolls (turns a second). */
+export const SEED_SIZE = 0.6;
+export const SEED_TRAIL = 0xe8d8a8;
+export const SEED_TUMBLE = 0.9;
+const SEED = { body: '#2B2420', stripe: '#F1EAD8', tip: '#6A5A44', under: '#14100E' } as const;
+
+/**
+ * King Sunflower's barrage (the simulation's `acorn`, drawn as its boss's look asks): a sunflower seed, a long
+ * teardrop of near-black husk with cream stripes running down it and a pale brown point, so it is neither a pea (green),
+ * an acorn (brown and round), a needle (a thin green spike) nor a spore bomb (violet and glowing), and it stands off the
+ * lawn. Nine cells long, five across and five tall.
+ */
+function seedGeometry(): BufferGeometry {
+  const nx = 9;
+  const ny = 5;
+  const nz = 5;
+  const cell = SEED_SIZE / nx;
+  const body = paint(SEED.body);
+  const stripe = paint(SEED.stripe);
+  const tip = paint(SEED.tip);
+  const under = paint(SEED.under);
+  // An egg: fat at the back (+X), tapering to the point at the front (-X).
+  const inside = (x: number, y: number, z: number): boolean => {
+    const taper = 0.45 + 0.55 * ((x + 1) / 2);
+    return (y * y + z * z) / (taper * taper) + x * x * 0.55 <= 1.1;
+  };
+  return blob(cell, nx, ny, nz, inside, (i, j, k) => {
+    if (i <= 1) return tip;
+    if (j === 0) return under;
+    // Two cream stripes down its length, over the top (where the lawn camera looks).
+    return j === ny - 1 && (k === 1 || k === 3) ? stripe : body;
+  });
+}
+
 /** The Cactus King's needle: longest edge (tiles) and the pale green of the short trail it leaves. */
 export const NEEDLE_SIZE = 0.56;
 export const NEEDLE_TRAIL = 0xa6db78;
@@ -534,6 +568,14 @@ export function makeNeedle(): Object3D {
 export function makeSporeBomb(): Object3D {
   const mesh = new Mesh(shared('spore-bomb', sporeBombGeometry), glowingProp());
   mesh.name = 'projectile-spore-bomb';
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/** A sunflower seed, centred on its own origin, SEED_SIZE long (King Sunflower's barrage). */
+export function makeSeed(): Object3D {
+  const mesh = new Mesh(shared('seed', seedGeometry), plasticMaterial());
+  mesh.name = 'projectile-seed';
   mesh.castShadow = true;
   return mesh;
 }

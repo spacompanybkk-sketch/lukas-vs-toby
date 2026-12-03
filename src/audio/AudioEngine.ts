@@ -50,7 +50,7 @@ const RESUME_TIMEOUT_MS = 300;
  */
 const NEW_GESTURE_MS = 50;
 /** Musical effects stay at their written pitch unless a pitch is given, so they are in tune. */
-const IN_TUNE: ReadonlySet<SfxName> = new Set<SfxName>(['win', 'lose', 'suddenDeath']);
+const IN_TUNE: ReadonlySet<SfxName> = new Set<SfxName>(['win', 'lose', 'suddenDeath', 'ending']);
 
 /** When the voices are all taken, a new effect may only push out one of equal or lower rank. */
 export const PRIORITY: Record<SfxName, number> = {
@@ -66,11 +66,12 @@ export const PRIORITY: Record<SfxName, number> = {
   howlerHowl: 3, howlerDefeat: 3, melonCrack: 3, melonDefeat: 3,
   pharaohCall: 3, pharaohDefeat: 3, cactusCreak: 3, cactusDefeat: 3,
   yetiRoar: 3, yetiDefeat: 3, glowcapPuff: 3, glowcapDefeat: 3,
-  chime: 2,
+  kingRoar: 3, kingDefeat: 3, sunflowerBeam: 3, sunflowerDefeat: 3,
+  chime: 2, ending: 3,
 };
 
 interface Graph { master: GainNode; sfx: GainNode; music: GainNode; noise: AudioBuffer }
-interface SfxVoice { voice: Voice; priority: number; start: number }
+interface SfxVoice { voice: Voice; priority: number; start: number; name: SfxName }
 interface Playback {
   theme: Theme;
   group: GainNode;
@@ -291,7 +292,7 @@ export class AudioEngine {
       return;
     }
     this.lastPlayed.set(name, now); // only once it really plays
-    const entry: SfxVoice = { voice, priority, start: now };
+    const entry: SfxVoice = { voice, priority, start: now, name };
     const v = voice;
     this.sfxVoices.push(entry);
     this.live.add(v);
@@ -300,6 +301,13 @@ export class AudioEngine {
       const i = this.sfxVoices.indexOf(entry);
       if (i >= 0) this.sfxVoices.splice(i, 1);
     });
+  }
+
+  /** Fades out every playing voice of effect `name` over `fade` seconds (a long sting left early). Others are untouched. */
+  stop(name: SfxName, fade = 0.15): void {
+    const ctx = this.ctx;
+    if (ctx === null) return;
+    for (const e of this.sfxVoices) if (e.name === name) e.voice.release(ctx.currentTime, fade);
   }
 
   /**

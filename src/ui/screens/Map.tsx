@@ -15,9 +15,10 @@ import { uiSound } from '../uiSound';
 import { QUESTION } from './adventurePictures';
 import { STAR } from './boardPictures';
 import { Digits, KindPicture, LevelCard, LockedCard, UnitPic } from './LevelCard';
-import { HOP_MS, mapIslands, mapStones, mapTheme, openingWorld } from './mapModel';
+import { playEnding } from '../../scenes/ending';
+import { HOP_MS, mapIslands, mapStones, mapTheme, mapTrophy, openingWorld } from './mapModel';
 import type { Island, Stone, World } from './mapModel';
-import { ARROW, LOCK } from './pictures';
+import { ARROW, LOCK, TROPHY } from './pictures';
 import { PlayerPicture } from './PlayerPicture';
 import './players.css';
 import './adventure.css';
@@ -37,7 +38,7 @@ export interface MapHost {
    * height in pixels; and a version that goes up whenever any of it moved. Called every frame, so
    * it must be cheap and return the same object while nothing changed. Null when not on stage.
    */
-  layout(): { readonly stones: Record<string, Pt>; readonly flag: Pt | null; readonly hop: number; readonly version: number } | null;
+  layout(): { readonly stones: Record<string, Pt>; readonly flag: Pt | null; readonly trophy?: Pt | null; readonly hop: number; readonly version: number } | null;
   close(): void;
 }
 
@@ -50,6 +51,8 @@ export interface MapHostView {
   islands: { arena: WorldKey; locked: boolean }[];
   stones: { id: string; state: Stone['state'] }[];
   frame: string;
+  /** The finale's trophy stands on this island (world 5, finale won). */
+  trophy: boolean;
 }
 
 /**
@@ -198,21 +201,24 @@ export function MapScreen({ side, card, world: asked, portraits = {}, boys = {},
     side, arena: island.arena, locked: island.locked,
     islands: islands.map((i) => ({ arena: i.arena, locked: i.locked })),
     frame: frameColor(me.slot), stones: stones.map((s) => ({ id: s.def.id, state: s.state })),
+    trophy: island.locked === false && mapTrophy(me, side, world),
   };
   // The island shown sets the tune (asking for the one already playing changes nothing).
   const theme = me === null ? null : mapTheme(island);
   useEffect(() => {
     if (theme !== null) onMusic?.(theme);
   }, [theme, onMusic]);
-  const viewKey = view === null ? '' : `${view.side}|${view.arena}|${view.islands.map((i) => Number(i.locked)).join('')}|${view.frame}|${view.stones.map((s) => s.state).join(',')}`;
+  const viewKey = view === null ? '' : `${view.side}|${view.arena}|${view.islands.map((i) => Number(i.locked)).join('')}|${view.frame}|${view.trophy ? 'T' : ''}|${view.stones.map((s) => s.state).join(',')}`;
 
   // The 3D map: open once a player is there, kept in step with the stones, closed when the screen goes.
   const viewRef = useRef(view);
   viewRef.current = view;
-  const ready = view !== null;
+  // The trophy's replay: the map steps off the stage while the ending plays, and is back when it is over.
+  const [ending, setEnding] = useState(false);
+  const ready = view !== null && !ending;
   useLayoutEffect(() => {
     const v = viewRef.current;
-    if (host === undefined || v === null) return undefined;
+    if (host === undefined || v === null || !ready) return undefined; // not while an ending plays over the stage
     host.open(v);
     return () => host.close();
   }, [host, ready]);
@@ -231,6 +237,7 @@ export function MapScreen({ side, card, world: asked, portraits = {}, boys = {},
   const order = useRef<string[]>([]);
   order.current = stones.map((s) => s.def.id);
   const marker = useRef<HTMLElement | null>(null);
+  const trophyEl = useRef<HTMLElement | null>(null);
   const written = useRef(-1);
   const place = (): void => {
     const l = host?.layout() ?? null;
@@ -255,6 +262,11 @@ export function MapScreen({ side, card, world: asked, portraits = {}, boys = {},
       const shift = sp === undefined ? x : clearOfNumber(m, els.current.get(m.dataset.marker ?? ''), x, Math.round(sp.x));
       m.style.transform = `translate3d(${shift}px, ${Math.round(l.flag.y)}px, 0)`;
       m.dataset.placed = '';
+    }
+    const tr = trophyEl.current;
+    if (tr !== null && l.trophy !== undefined && l.trophy !== null) {
+      tr.style.transform = `translate3d(${Math.round(l.trophy.x)}px, ${Math.round(l.trophy.y)}px, 0)`;
+      tr.dataset.placed = '';
     }
     root.current?.style.setProperty('--hop', `${l.hop}px`);
   };
@@ -296,6 +308,13 @@ export function MapScreen({ side, card, world: asked, portraits = {}, boys = {},
     fresh.current = freshStars(me, side, world, stones);
   }
 
+  const boyFace = side === 'plants' ? boys.lukas : boys.toby;
+  useEffect(() => {
+    if (!ending) return undefined;
+    const handle = playEnding(side, { onDone: () => setEnding(false), portrait: boyFace });
+    return () => handle.dispose();
+  }, [ending, side, boyFace]);
+
   // A tap on a locked island's padlock: the deny sound and a shake (two names, so each tap restarts it).
   const [denied, setDenied] = useState(0);
   useEffect(() => {
@@ -321,7 +340,7 @@ export function MapScreen({ side, card, world: asked, portraits = {}, boys = {},
     <div
       ref={root} data-screen="map" data-side={side} data-world={world} data-arena={island?.arena}
       data-locked={island?.locked === true ? '' : undefined}
-      class={`layer map${host === undefined ? ' map--flat' : ''}`}
+      class={`layer map${host === undefined ? ' map--flat' : ''}${ending ? ' is-ending' : ''}`}
       style={{ '--hop-ms': `${HOP_MS}ms`, '--hop-delay': hopDelay }}
     >
       <BackButton data-action="back" class="screen-back" onClick={() => { uiSound('click'); go({ name: 'play' }); }} />
@@ -365,6 +384,18 @@ export function MapScreen({ side, card, world: asked, portraits = {}, boys = {},
             />
           );
         })}
+        {view?.trophy === true && (
+          <button
+            ref={(el) => {
+              trophyEl.current = el;
+              if (el !== null && host === undefined) { el.style.left = '50%'; el.style.top = '24%'; }
+            }}
+            type="button" data-action="trophy" data-trophy={side} aria-label="Trophy" class="map__trophy"
+            onClick={() => { uiSound('click'); setEnding(true); }}
+          >
+            <PixelIcon art={TROPHY} class="map__trophy-pic" />
+          </button>
+        )}
         {next !== null && (
           <span
             ref={(el) => {

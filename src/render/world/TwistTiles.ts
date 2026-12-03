@@ -228,6 +228,9 @@ const LAVA_FRAGMENT = /* glsl */ `
   }
 `;
 
+/** The lava tiles' colours (CSS hex, before the glow's multiplier): the deep red, the hot orange, the white-hot yellow. */
+export const LAVA_COLORS = { deep: '#C4280A', hot: '#FF7A1A', white: '#FFD23F' } as const;
+
 /** Lava lies just above the ground, like ice. */
 const LAVA_Y = 0.006;
 
@@ -279,9 +282,9 @@ export class TwistTiles {
       uniforms: {
         uTime: this.time,
         // Scene colours: the hot parts sit well over the bloom threshold.
-        uDeep: { value: new Color('#C4280A').multiplyScalar(1.1) },
-        uHot: { value: new Color('#FF7A1A').multiplyScalar(4) },
-        uWhite: { value: new Color('#FFD23F').multiplyScalar(2.6) },
+        uDeep: { value: new Color(LAVA_COLORS.deep).multiplyScalar(1.1) },
+        uHot: { value: new Color(LAVA_COLORS.hot).multiplyScalar(4) },
+        uWhite: { value: new Color(LAVA_COLORS.white).multiplyScalar(2.6) },
       },
     });
     const rock = new MeshStandardMaterial(MATTE_PLASTIC);
@@ -378,7 +381,7 @@ export const GHOST_SKID = 0x8fdcff;
 export interface PuffHost { puff(at: Vector3, color: number): void; buzz?(): void }
 
 /** The twists a lesson's show can act out. */
-export type ShowKind = 'fog' | 'ice' | 'rocks';
+export type ShowKind = 'fog' | 'ice' | 'rocks' | 'lava';
 
 /** The fog show's lane, and the plant column its Peashooter stands on (where the lessons put the first one). */
 const FOG_LANE = 2;
@@ -425,6 +428,32 @@ const BOUNCE_HEIGHT = 1;
 const MAX_PAN_STOPS = 3;
 /** The ghost pea flies this many tiles from the hop tile and puffs out. */
 const ROCK_PEA_REACH = 2.5;
+
+// The lava show's beats (seconds): the Peashooter drops onto the lava tile `DROP` long, smokes as it
+// lands and flashes red twice (`LAVA_FLASH` on, `LAVA_FLASH` off, twice), then fades over `LAVA_FADE`
+// and the loop rests `LAVA_REST`; the Brain Eater walks across the tile at `LAVA_SLOW` times its
+// pace, flashing red twice as it steps on.
+const LAVA_FLASH = 0.25;
+const LAVA_FADE = 0.5;
+const LAVA_REST = 0.4;
+const LAVA_PLANT_ACT = DROP + 4 * LAVA_FLASH + LAVA_FADE + LAVA_REST;
+const LAVA_SLOW = 0.6;
+/** The smoke where the ghost lands, and the hot glow flashed on a ghost and pulsed over the tile. */
+export const GHOST_SMOKE = 0x6b5b53;
+const GHOST_HOT = '#FF3A12';
+const LAVA_PULSE = '#FF5A1A';
+const LAVA_PULSE_STEPS = [0.1, 0.28, 0.45, 0.28];
+/** The red a ghost flashes (emissive; the ghosts' own material otherwise). */
+const FLASH_ON = 0.95;
+
+/** The lava tile the lava show acts on: a plant column if the lawn has one, nearest the middle lane, then the third column. */
+function pickLava(tiles: readonly number[]): { lane: number; col: number } {
+  const all = tiles.map(lavaTile);
+  const ranked = all
+    .filter((t) => t.col < PLANT_COLS)
+    .sort((a, b) => Math.abs(a.lane - FOG_LANE) - Math.abs(b.lane - FOG_LANE) || Math.abs(a.col - 3) - Math.abs(b.col - 3) || a.col - b.col);
+  return ranked[0] ?? all[0] ?? { lane: FOG_LANE, col: 3 };
+}
 
 /** A ghost on a lane, for tests: which lane, and its object. */
 export interface Ghost { lane: number; object: Object3D }
@@ -543,6 +572,13 @@ export class TwistShow {
   private fired = true;
   /** Fog, zombies' side: where the walker stops. */
   private readonly walkStop: number = Number.NaN;
+  /** Lava: the ghosts' materials (flashed and faded), and the red pulse over the tile. */
+  private shooterMaterial: MeshStandardMaterial | null = null;
+  private walkerMaterial: MeshStandardMaterial | null = null;
+  private lastMaterial: MeshStandardMaterial | null = null;
+  private lavaSmoked = 0;
+  /** Lava: the tile the ghosts act on. */
+  readonly hot: { lane: number; col: number } = { lane: FOG_LANE, col: 3 };
 
   constructor(readonly kind: ShowKind, lawn: LawnConfig, private readonly fx: PuffHost, side: Faction = 'plants') {
     this.group.name = 'twist-show';
@@ -563,6 +599,21 @@ export class TwistShow {
       this.box = shot(rx - 2, rx + 4.5, this.lane);
       const stops = panStops(lawn.rocks, at.rock);
       this.pan = [...stops.map((r) => shot(r.col + 0.5 - 2.4, r.col + 0.5 + 2.4, r.lane)), this.box];
+    } else if (kind === 'lava') {
+      const at = pickLava(lawn.lava?.tiles ?? []);
+      this.hot = at;
+      this.lane = at.lane;
+      const hx = at.col + 0.5;
+      this.walkFrom = Math.min(GHOST_FROM_X, hx + 3);
+      this.walkTo = Math.max(-0.5, hx - 2.2);
+      this.shooter = { lane: this.lane, object: this.model('peashooter', hx, this.lane) };
+      this.shooterMaterial = this.lastMaterial;
+      this.walker = { lane: this.lane, object: this.model('brainEater', this.walkFrom, this.lane, 'walk') };
+      this.walkerMaterial = this.lastMaterial;
+      this.buildLava();
+      this.view = { pitchDeg: 46 };
+      this.box = { x: [Math.max(-0.8, hx - 2.4), Math.min(11, hx + 3.6)], y: [0, 1.5], z: [this.lane - 0.8, this.lane + 1.8] };
+      this.pan = [this.box];
     } else if (kind === 'fog') {
       const reach = lawn.fog ?? 5;
       this.fadeX = this.startX + reach;
@@ -610,6 +661,7 @@ export class TwistShow {
     for (let i = 0; i < this.models.length; i++) (this.models[i] as ModelInstance).update(step);
     if (this.kind === 'fog') this.updateFog(step);
     else if (this.kind === 'ice') this.updateIce();
+    else if (this.kind === 'lava') this.updateLava();
     else this.updateRocks();
   }
 
@@ -686,6 +738,70 @@ export class TwistShow {
       const over = Math.max(0, Math.min(1, 1 - (Math.abs(x - rx) - 0.3) / 0.3));
       walker.position.set(x, BOULDER_TOP * over, this.rock.lane + 0.5);
     }
+  }
+
+  /** Seconds the Brain Eater takes from its start to the far side of the lava tile, then its rest. */
+  private get lavaWalk(): number {
+    const hx = this.hot.col + 0.5;
+    return (this.walkFrom - (hx + 0.5)) / GHOST_WALK + 1 / (GHOST_WALK * LAVA_SLOW) + Math.max(0, hx - 0.5 - this.walkTo) / GHOST_WALK;
+  }
+
+  private updateLava(): void {
+    const loop = LAVA_PLANT_ACT + this.lavaWalk + WALK_REST;
+    if (this.clock >= loop) {
+      this.clock = 0;
+      this.loops += 1;
+    }
+    const plantAt = this.zombieFirst ? this.lavaWalk + WALK_REST : 0;
+    const zombieAt = this.zombieFirst ? 0 : LAVA_PLANT_ACT;
+    const hx = this.hot.col + 0.5;
+    const z = this.hot.lane + 0.5;
+    // The Peashooter's turn: it drops onto the lava tile, smokes, flashes red twice and fades.
+    const shooter = this.shooter!.object;
+    const t = this.clock - plantAt;
+    shooter.visible = t >= 0 && t < LAVA_PLANT_ACT - LAVA_REST;
+    const sm = this.shooterMaterial!;
+    if (shooter.visible) {
+      const u = Math.min(1, t / DROP);
+      shooter.position.set(hx, DROP_FROM_Y * (1 - u * u), z);
+      const e = t - DROP;
+      if (e < 0) {
+        this.lavaSmoked = 0;
+        sm.emissiveIntensity = 0;
+        sm.opacity = GHOST_OPACITY;
+      } else {
+        // Smoke where it lands, and again at the second flash.
+        if (this.lavaSmoked < 1 || (this.lavaSmoked < 2 && e >= 2 * LAVA_FLASH)) {
+          this.lavaSmoked += 1;
+          this.puffAt.set(hx, 0.3, z);
+          this.fx.puff(this.puffAt, GHOST_SMOKE);
+        }
+        sm.emissiveIntensity = e < 4 * LAVA_FLASH && Math.floor(e / LAVA_FLASH) % 2 === 0 ? FLASH_ON : 0;
+        const fade = Math.max(0, e - 4 * LAVA_FLASH) / LAVA_FADE;
+        sm.opacity = GHOST_OPACITY * (1 - Math.min(1, Math.floor(fade * 4) / 4));
+      }
+    }
+    // The Brain Eater's turn: it walks across the tile, slows down on it and flashes red as it steps on.
+    const walker = this.walker!.object;
+    const w = this.clock - zombieAt;
+    const wm = this.walkerMaterial!;
+    walker.visible = w >= 0 && w < this.lavaWalk;
+    if (walker.visible) {
+      const toEdge = (this.walkFrom - (hx + 0.5)) / GHOST_WALK;
+      const across = 1 / (GHOST_WALK * LAVA_SLOW);
+      let x: number;
+      let onTile = -1;
+      if (w < toEdge) x = this.walkFrom - GHOST_WALK * w;
+      else if (w < toEdge + across) {
+        onTile = w - toEdge;
+        x = hx + 0.5 - GHOST_WALK * LAVA_SLOW * onTile;
+      } else x = hx - 0.5 - GHOST_WALK * (w - toEdge - across);
+      walker.position.set(x, 0, z);
+      wm.emissiveIntensity = onTile >= 0 && onTile < 3 * LAVA_FLASH && Math.floor(onTile / LAVA_FLASH) % 2 === 0 ? FLASH_ON : 0;
+    }
+    // The tile glows in hard steps.
+    const level = LAVA_PULSE_STEPS[Math.floor(this.clock * 6) % LAVA_PULSE_STEPS.length] as number;
+    for (let i = 0; i < this.pulses.length; i++) (this.pulses[i] as MeshBasicMaterial).opacity = level;
   }
 
   private updateFog(step: number): void {
@@ -776,6 +892,7 @@ export class TwistShow {
     const model = new ModelInstance(getModelDef(key), 1);
     const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: GHOST_OPACITY, depthWrite: true });
     this.materials.push(material);
+    this.lastMaterial = material;
     model.root.traverse((o) => {
       if (o instanceof Mesh) {
         o.material = material;
@@ -877,6 +994,24 @@ export class TwistShow {
     mark.mesh.visible = false;
     this.mark = mark;
     this.group.add(pea, mark.mesh);
+  }
+
+  private buildLava(): void {
+    // The ghosts flash with a hot red glow (zero until a flash): set up once, never allocated again.
+    for (const m of [this.shooterMaterial!, this.walkerMaterial!]) {
+      m.emissive.set(GHOST_HOT);
+      m.emissiveIntensity = 0;
+    }
+    const material = new MeshBasicMaterial({ color: LAVA_PULSE, transparent: true, opacity: LAVA_PULSE_STEPS[0], depthWrite: false });
+    const geometry = this.own(new PlaneGeometry(0.94, 0.94));
+    geometry.rotateX(-Math.PI / 2);
+    const glow = new Mesh(geometry, material);
+    glow.name = 'lava-pulse';
+    glow.position.set(this.hot.col + 0.5, 0.075, this.hot.lane + 0.5);
+    glow.renderOrder = 3;
+    this.materials.push(material);
+    this.pulses.push(material);
+    this.group.add(glow);
   }
 
   private buildIce(lanes: readonly number[]): void {

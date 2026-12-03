@@ -28,10 +28,14 @@ export type SfxName = 'place' | 'spawnZombie' | 'pea' | 'brainThrow' | 'hit' | '
   | 'pharaohCall' | 'pharaohDefeat' | 'cactusCreak' | 'cactusDefeat'
   // step 4: the Tundra's and the Meadow's last bosses, two each as above
   | 'yetiRoar' | 'yetiDefeat' | 'glowcapPuff' | 'glowcapDefeat'
+  // step 5: the Citadel's and the Backyard's finale bosses, two each as above
+  | 'kingRoar' | 'kingDefeat' | 'sunflowerBeam' | 'sunflowerDefeat'
   // worlds machinery: any boss's strike (its warning, its blow)
   | 'strikeWindup' | 'strikeImpact'
   // Versus on two devices: an invite arriving
-  | 'chime';
+  | 'chime'
+  // the campaign endings' tune
+  | 'ending';
 
 export type Recipe = (v: Voice, t: number, p: number) => void;
 
@@ -203,7 +207,7 @@ function suddenDeath(v: Voice, t: number, p: number): void {
 }
 
 /** A sting from music.ts played with the music's instruments, all in this one voice. */
-function sting(kind: 'win' | 'lose'): Recipe {
+function sting(kind: 'win' | 'lose' | 'ending'): Recipe {
   return (v, t, p) => {
     for (const n of stingNotes(kind, t)) playNote(v, instrumentFor(n), n.midi, n.time, n.length, n.velocity, p);
   };
@@ -907,6 +911,86 @@ function glowcapDefeat(v: Voice, t: number, p: number): void {
 }
 
 /**
+ * The Zombie King's call: three brassy fanfare blasts (a lowpassed square, "ta-ta-TAAA", stepping up) and under the last a
+ * big royal "rooar" (two detuned saws sliding down through a slow vowel filter), with a chime of crystal on top. Pompous
+ * and goofy, not scary.
+ */
+function kingRoar(v: Voice, t: number, p: number): void {
+  [[196, 0], [196, 0.14], [262, 0.28]].forEach(([f, off], i) => {
+    tone(v, {
+      type: 'square', freq: (f as number) * p, at: t + (off as number), attack: 0.012, peak: 0.16, hold: i === 2 ? 0.34 : 0.05, decay: i === 2 ? 0.3 : 0.06,
+      lowpass: 1500,
+    });
+  });
+  const vowel = filter(v, 'bandpass', 380, 2.2);
+  vowel.frequency.setValueAtTime(380, t + 0.25);
+  vowel.frequency.linearRampToValueAtTime(760, t + 0.5);
+  vowel.frequency.linearRampToValueAtTime(340, t + 0.95);
+  const env = envelope(v, t + 0.25, 0.06, 0.3, 0.45, 0.3);
+  const saws = [1, 1.018].map((detune) => {
+    const o = v.ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(130 * p * detune, t + 0.25);
+    o.frequency.exponentialRampToValueAtTime(62 * p * detune, t + 1.0);
+    o.connect(vowel);
+    v.play(o, t + 0.25, env.end);
+    return o;
+  });
+  vibrato(v, saws.map((o) => o.frequency), 5.5, 5 * p, t + 0.25, 0.1, env.end);
+  vowel.connect(env.gain);
+  env.gain.connect(v.input);
+  [2093, 2637, 3136].forEach((f, i) => {
+    tone(v, { type: 'triangle', freq: f * p, at: t + 0.3 + i * 0.07, attack: 0.003, peak: 0.06, decay: 0.2 });
+  });
+}
+
+/**
+ * The Zombie King beaten: a sad trombone "wah-wah-wahhh" (a lowpassed saw sliding down three times), the crown
+ * crystals bursting in a shower of glassy chimes tumbling down, and its sceptre clunking to the floor.
+ */
+function kingDefeat(v: Voice, t: number, p: number): void {
+  [[247, 0], [220, 0.28], [185, 0.56]].forEach(([f, off], i) => {
+    const last = i === 2;
+    tone(v, {
+      type: 'sawtooth', freq: (f as number) * p, to: (f as number) * 0.78 * p, glide: last ? 0.5 : 0.2, at: t + (off as number), attack: 0.03, peak: 0.16,
+      hold: last ? 0.3 : 0.08, decay: last ? 0.3 : 0.1, lowpass: 800,
+    });
+  });
+  [3136, 2637, 2349, 1976, 1760, 1568].forEach((f, i) => {
+    tone(v, { type: 'triangle', freq: f * p, at: t + 0.95 + i * 0.05, attack: 0.002, peak: 0.1 - i * 0.01, decay: 0.14 });
+  });
+  noise(v, { at: t + 0.95, attack: 0.01, peak: 0.12, hold: 0.04, decay: 0.2, filter: 'highpass', freq: 4200, to: 2400, glide: 0.25 });
+  tone(v, { type: 'sine', freq: 140 * p, to: 55 * p, glide: 0.1, at: t + 1.0, attack: 0.003, peak: 0.34, decay: 0.16 });
+}
+
+/**
+ * King Sunflower's call: a warm rising shimmer, like the sun coming out (a sine sweeping up under a bright triangle
+ * arpeggio, C-E-G-C) and a soft airy swell. Sunny and a little bossy, not scary.
+ */
+function sunflowerBeam(v: Voice, t: number, p: number): void {
+  tone(v, { type: 'sine', freq: 330 * p, to: 1320 * p, glide: 0.6, at: t, attack: 0.03, peak: 0.22, hold: 0.15, decay: 0.3 });
+  [523, 659, 784, 1047].forEach((f, i) => {
+    tone(v, { type: 'triangle', freq: f * p, at: t + 0.12 + i * 0.09, attack: 0.004, peak: 0.16, decay: 0.2 });
+  });
+  noise(v, { at: t + 0.05, attack: 0.25, peak: 0.07, hold: 0.15, decay: 0.3, filter: 'bandpass', freq: 3000 * p, to: 5200 * p, glide: 0.6, q: 0.7 });
+}
+
+/**
+ * King Sunflower beaten: a long wilting "pwoooh" (a sine sliding down), its seeds pattering to the
+ * ground (a scatter of tiny ticks) and a last soft plop.
+ */
+function sunflowerDefeat(v: Voice, t: number, p: number): void {
+  tone(v, { type: 'sine', freq: 740 * p, to: 110 * p, glide: 0.8, at: t, attack: 0.02, peak: 0.2, hold: 0.3, decay: 0.3 });
+  [0.52, 0.6, 0.66, 0.75, 0.8, 0.9, 0.95, 1.04].forEach((off, i) => {
+    noise(v, { at: t + off, attack: 0.002, peak: 0.1, decay: 0.03, filter: 'bandpass', freq: (2200 + (i % 3) * 600) * p, q: 3 });
+  });
+  [1318, 1047, 880].forEach((f, i) => {
+    tone(v, { type: 'triangle', freq: f * p, at: t + 0.7 + i * 0.12, attack: 0.003, peak: 0.08, decay: 0.2 });
+  });
+  tone(v, { type: 'sine', freq: 190 * p, to: 70 * p, glide: 0.1, at: t + 1.15, attack: 0.003, peak: 0.3, decay: 0.14 });
+}
+
+/**
  * A boss's strike is coming: a warning "woo-woo" (a square wave stepping up and down twice, soft
  * and filtered) and a rising whistle, like something about to fall on the marked tiles.
  */
@@ -933,8 +1017,8 @@ export const SFX: Record<SfxName, Recipe> = {
   mineArm, mineBoom, fuse, cherryBoom, squash, grow, miss, heroReady, megaMower, boneStorm, spellReady,
   thunderbolt, vines, sunShower, healingRain, rockWall, meteor, fog, brainFeast, frenzy, graveRise,
   titanRoar, titanDefeat, oakCreak, oakDefeat, howlerHowl, howlerDefeat, melonCrack, melonDefeat, pharaohCall, pharaohDefeat, cactusCreak, cactusDefeat,
-  yetiRoar, yetiDefeat, glowcapPuff, glowcapDefeat, strikeWindup, strikeImpact,
-  chime,
+  yetiRoar, yetiDefeat, glowcapPuff, glowcapDefeat, kingRoar, kingDefeat, sunflowerBeam, sunflowerDefeat, strikeWindup, strikeImpact,
+  chime, ending: sting('ending'),
 };
 
 export const SFX_NAMES = Object.keys(SFX) as SfxName[];

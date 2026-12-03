@@ -8,7 +8,7 @@ import { frames, glContexts, logIn, openTitle, tilePoint, waitLive } from './hel
 // Peashooters on (1,3), (3,3) and (2,4), no computer). The other worlds have no levels yet, so the
 // stand-in worlds on the debug hook (`__lvt.previewWorlds`, copies of world 1 with their arena's
 // twist; it never copies over a world with real levels) are opened from the map by taps:
-//   plants world 3 = Desert, rocks [13, 21] (lane × 8 + col) · world 5 = Citadel, lava [13, 24]
+//   plants world 3 = Desert, rocks [13, 21] (lane × 8 + col) · world 5 = the real Citadel (p5-1), lava [15, 26, 35]
 //   (lane × 10 + col).
 // The copies are of p1-1 (Peashooters only, Brain Eaters down lane 2 from 20 s). Energy and the
 // card's recharge are topped up by the test so that each placement is one tap on the card and one
@@ -44,7 +44,7 @@ async function playStandIn(page: Page, side: 'plants' | 'zombies', world: 2 | 3 
     for (let k = 1; k < w; k++) for (let m = 1; m <= 8; m++) stars[`${l}${k}-${m}`] = 2;
     for (let m = 1; m < upTo; m++) stars[`${l}${w}-${m}`] = 2;
     const ids = (lvt.levels as { teaches: { id: string }[] | null }[]).flatMap((d) => (d.teaches ?? []).map((t) => t.id))
-      .filter((id) => !withLessons || !/^[pz][234]-/.test(id));
+      .filter((id) => !withLessons || !/^[pz][2345]-/.test(id));
     const second = w >= 2;
     const earned = s === 'plants'
       ? ['potatoMine', 'kernelPult', ...(second && (w > 2 || upTo > 3) ? ['mangoPult'] : []), ...(second && (w > 2 || upTo > 6) ? ['avocadoBunker'] : [])]
@@ -215,22 +215,22 @@ test('lava: a Peashooter tapped onto a lava tile is planted and burns; a Brain E
   test.setTimeout(120_000);
   await playStandIn(page, 'plants', 5);
   await expect.poll(() => lawnWorld(page)).toBe('citadel');
-  expect(await page.evaluate(() => (window.__lvt as any).session.controller.match.state.config.lawn.lava.tiles)).toEqual([13, 24]);
-  // Lava 13 is (1,3): the sim allows planting there.
-  await place(page, 'peashooter', 1, 3);
-  await expect.poll(async () => (await plantOn(page, 1, 3))?.key).toBe('peashooter');
-  const planted = (await plantOn(page, 1, 3))!;
+  expect(await page.evaluate(() => (window.__lvt as any).session.controller.match.state.config.lawn.lava.tiles)).toEqual([15, 26, 35]);
+  // Lava 15 is (1,5): the sim allows planting there.
+  await place(page, 'peashooter', 1, 5);
+  await expect.poll(async () => (await plantOn(page, 1, 5))?.key).toBe('peashooter');
+  const planted = (await plantOn(page, 1, 5))!;
   await page.evaluate(() => (window.__lvt as any).fastForward(30));
   const burnt = (await units(page)).find((u) => u.id === planted.id)!;
   expect(burnt.burn).toBeGreaterThan(0);
   expect(burnt.hp).toBeLessThan(planted.hp);
-  // Lava 24 is (2,4), on lane 2 where the Brain Eaters come: one standing on it burns.
+  // Lava 26 is (2,6), on lane 2 where the Brain Eaters come: one standing on it burns.
   let burning: Seen | undefined;
   for (let i = 0; i < 200 && burning === undefined; i++) {
     await page.evaluate(() => (window.__lvt as any).fastForward(15));
-    burning = (await units(page)).find((u) => u.faction === 'zombies' && u.lane === 2 && Math.floor(u.x) === 4 && u.burn > 0);
+    burning = (await units(page)).find((u) => u.faction === 'zombies' && u.lane === 2 && Math.floor(u.x) === 6 && u.burn > 0);
   }
-  expect(burning, 'a Brain Eater burning on (2,4)').toBeDefined();
+  expect(burning, 'a Brain Eater burning on (2,6)').toBeDefined();
   expect(await glContexts(page)).toBe(1);
 });
 
@@ -511,6 +511,67 @@ test('fog pan (z4-1, the zombies\' side): a ghost Brain Eater walks to the puff 
   await expect.poll(() => tick(page)).toBeGreaterThan(held + 10);
   await place(page, 'brainEater', 1, 9);
   await expect.poll(async () => (await units(page)).filter((u) => u.faction === 'zombies').length).toBe(1);
+  expect(await glContexts(page)).toBe(1);
+});
+
+test('lava pan (p5-1, the Citadel): the tile pulses, the glove taps after 3 s, a tap ends it, the level plays and a plant on lava is planted', async ({ page }) => {
+  test.setTimeout(120_000);
+  const dir = process.env.LVT_SHOTS_DIR;
+  const shot = (name: string) => dir === undefined ? Promise.resolve() : page.screenshot({ path: `${dir}/${name}.png` }).then(() => undefined);
+  await playStandIn(page, 'plants', 5, true);
+  await expect.poll(() => lawnWorld(page)).toBe('citadel');
+  await expect(page.locator('[data-twist="lava"]')).toBeVisible();
+  await expect.poll(() => showing(page)).toBe('lava');
+  const held = await tick(page);
+  expect(held).toBeLessThanOrEqual(2);
+  await frames(page, 80);
+  await shot('lava-pan-plants');
+  await expect(page.locator('[data-tutorial] [data-glove="tap"][data-glove-x]')).toHaveCount(1, { timeout: 10_000 });
+  expect(await tick(page)).toBe(held);
+  const size = page.viewportSize()!;
+  await tapAt(page, { x: size.width / 2, y: Math.round(size.height * 0.2) });
+  await expect(page.locator('[data-twist]')).toHaveCount(0);
+  await expect.poll(() => showing(page)).toBeNull();
+  await expect.poll(() => tick(page)).toBeGreaterThan(held + 10);
+  expect(await page.evaluate(() => (window.__lvt as any).players.player.value.teached as string[])).toContain('p5-1.lava');
+  // Lava 15 is (1,5): a plant there is accepted.
+  await place(page, 'peashooter', 1, 5);
+  await expect.poll(async () => (await plantOn(page, 1, 5))?.key).toBe('peashooter');
+  expect(await glContexts(page)).toBe(1);
+});
+
+test('hot-tile mark (p5-1): a held plant card marks every lava tile in the hot colours; letting go and Pause clear it', async ({ page }) => {
+  test.setTimeout(120_000);
+  const dir = process.env.LVT_SHOTS_DIR;
+  const shot = (name: string) => dir === undefined ? Promise.resolve() : page.screenshot({ path: `${dir}/${name}.png` }).then(() => undefined);
+  await playStandIn(page, 'plants', 5);
+  await expect.poll(() => lawnWorld(page)).toBe('citadel');
+  const hot = (): Promise<boolean> => page.evaluate(() => {
+    const lawn = (window.__lvt as any).stage.lawn;
+    const m = lawn.group.getObjectByName('place-marks-lava');
+    return m.visible === true;
+  });
+  // A battle opens with a card in hand (the first of the tray): let go, then nothing is marked.
+  await page.evaluate(() => { (window.__lvt as any).session.controller.select(null); });
+  await expect.poll(hot).toBe(false);
+  await pick(page, 'peashooter');
+  await expect.poll(hot).toBe(true);
+  const shown = await lit(page);
+  expect(shown).toContain(15);
+  expect(shown).toContain(26);
+  expect(shown).toContain(35);
+  await frames(page, 5);
+  await shot('hot-tile-mark');
+  // Let go of the card: the marks go.
+  await page.evaluate(() => { (window.__lvt as any).session.controller.select(null); });
+  await expect.poll(hot).toBe(false);
+  // Held again, then Pause: gone while paused, back after.
+  await pick(page, 'peashooter');
+  await expect.poll(hot).toBe(true);
+  await page.evaluate(() => { (window.__lvt as any).session.controller.setPaused(true); });
+  await expect.poll(hot).toBe(false);
+  await page.evaluate(() => { (window.__lvt as any).session.controller.setPaused(false); });
+  await expect.poll(hot).toBe(true);
   expect(await glContexts(page)).toBe(1);
 });
 

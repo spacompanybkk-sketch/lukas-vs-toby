@@ -3,7 +3,7 @@ import { LEVELS } from '../../src/adventure/levels';
 import { previewWorlds } from '../../src/app/previewWorlds';
 import { newSave } from '../../src/progress/save';
 import type { Save } from '../../src/progress/save';
-import { mapIslands, mapStones, mapTheme, openingWorld, twistKinds } from '../../src/ui/screens/mapModel';
+import { mapIslands, mapStones, mapTheme, mapTrophy, openingWorld, twistKinds } from '../../src/ui/screens/mapModel';
 
 const NOW = 1_762_900_000_000;
 const fresh = newSave('p01', 'Lukas', 'peashooter', NOW);
@@ -71,7 +71,7 @@ describe('mapStones(save, side, world)', () => {
     expect(stones.map((x) => x.state)).toEqual(['next', 'closed', 'closed', 'closed', 'closed', 'closed', 'closed', 'closed']);
   });
   it('a world without levels has no stones', () => {
-    expect(mapStones(fresh, 'zombies', 5)).toEqual([]);
+    expect(mapStones(fresh, 'zombies', 5, LEVELS.filter((l) => l.world !== 5))).toEqual([]);
     expect(mapStones(fresh, 'zombies', 5, MORE)).toEqual([]);
   });
 });
@@ -101,5 +101,24 @@ describe('mapTheme: the map plays the tune of the island it shows', () => {
     // Toby's first island is the Citadel, Lukas's the Backyard; their second islands are locked.
     expect(mapIslands(fresh, 'zombies').map(mapTheme)).toEqual(['citadel', 'menu', 'menu', 'menu', 'menu']);
     expect(mapIslands(fresh, 'plants').map(mapTheme)).toEqual(['backyard', 'menu', 'menu', 'menu', 'menu']);
+  });
+});
+
+describe('mapTrophy: the finale\'s trophy on the island of world 5', () => {
+  const finale = (side: 'plants' | 'zombies', stars: number): Save => ({ ...fresh, [side]: { stars: { [side === 'plants' ? 'p5-8' : 'z5-8']: stars }, unlocked: [] } });
+  it('plants: the Citadel island (world 5) with p5-8 stars; zombies: the Backyard island (world 5) with z5-8 stars', () => {
+    const p = finale('plants', 1);
+    expect(mapIslands(p, 'plants')[4]).toMatchObject({ world: 5, arena: 'citadel' });
+    expect(mapTrophy(p, 'plants', 5)).toBe(true);
+    const z = finale('zombies', 3);
+    expect(mapIslands(z, 'zombies')[4]).toMatchObject({ world: 5, arena: 'backyard' });
+    expect(mapTrophy(z, 'zombies', 5)).toBe(true);
+  });
+  it('never on another world, never for the other side, never without stars on the finale', () => {
+    const p = finale('plants', 2);
+    for (const w of [1, 2, 3, 4] as const) expect(mapTrophy(p, 'plants', w)).toBe(false);
+    expect(mapTrophy(p, 'zombies', 5)).toBe(false);
+    expect(mapTrophy(finale('plants', 0), 'plants', 5)).toBe(false);
+    expect(mapTrophy(fresh, 'plants', 5)).toBe(false);
   });
 });

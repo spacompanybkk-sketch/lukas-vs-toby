@@ -162,6 +162,36 @@ describe('MapStage', () => {
     map.close();
   });
 
+  it('the finale\'s trophy: one cup on the island when asked for, projected for the HTML, freed with the map; none on a locked island', () => {
+    for (const side of ['plants', 'zombies'] as const) {
+      const stage = fakeStage();
+      const map = new MapStage(stage);
+      map.open(view(side, 8));
+      expect(stage.scene.getObjectByName('map-trophy')).toBeUndefined();
+      expect(map.layout()?.trophy).toBeNull();
+      map.update({ ...view(side, 8), trophy: true });
+      const cup = stage.scene.getObjectByName('map-trophy') as Mesh;
+      expect(cup).toBeDefined();
+      expect(cup.position.x).toBeCloseTo(5, 5);
+      const l = map.layout()!;
+      expect(l.trophy).not.toBeNull();
+      expect(l.trophy!.x).toBeGreaterThan(0);
+      expect(l.trophy!.y).toBeGreaterThan(0);
+      expect(map.layout()!.trophy).toBe(l.trophy); // the same object frame to frame
+      let freed = false;
+      cup.geometry.addEventListener('dispose', () => { freed = true; });
+      map.frame(0.5, 1 / 60, 1 / 60);
+      expect(cup.rotation.y).not.toBe(0);
+      map.update(view(side, 8)); // no trophy asked for: gone, geometry freed
+      expect(freed).toBe(true);
+      expect(stage.scene.getObjectByName('map-trophy')).toBeUndefined();
+      expect(map.layout()?.trophy).toBeNull();
+      map.update({ ...view(side, 8), locked: true, stones: [], trophy: true });
+      expect(stage.scene.getObjectByName('map-trophy')).toBeUndefined();
+      map.close();
+    }
+  });
+
   it('the next stone hops in eight time steps on the page clock and comes back down; the others stay put', () => {
     const stage = fakeStage();
     let t = 0;

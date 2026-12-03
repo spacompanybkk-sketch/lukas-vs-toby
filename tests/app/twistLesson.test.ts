@@ -11,6 +11,8 @@ import { hashState } from '../../src/sim/hash';
 import { W2, lessonController, w2Save } from './world2Lessons';
 import { W3, w3Controller, w3Save } from './world3Lessons';
 import { W4, w4Controller, w4Save } from './world4Lessons';
+import { W5, w5Controller, w5Save } from './world5Lessons';
+import { COLS } from '../../src/sim/types';
 
 // Step 2, Task 3: the twist lesson (`show: 'twist'`) and the four new-card glove lessons.
 
@@ -505,3 +507,158 @@ describe('the world-4 glove lessons (card, then tile)', () => {
 function prepareLawn(def: LevelDef): LawnConfig {
   return w4Controller(def).match.state.config.lawn;
 }
+
+// Worlds step 5, Task 3 (plan Ruling 7): the lava pan on stand-in levels (`world5Lessons.ts`).
+describe('p5-1 in TEACHES: the Citadel lesson', () => {
+  it('is one twist step, tapped away; the real z5-1 has no row and no twist (the zombies\' Backyard has no lava of its own)', () => {
+    expect(TEACHES['p5-1']).toEqual([{ id: 'p5-1.lava', show: 'twist', until: 'tapped' }]);
+    expect(TEACHES['z5-1']).toBeUndefined();
+    const real = levelById('z5-1')!;
+    expect(real.twist).toBeUndefined();
+    expect(real.teaches).toBeNull();
+    expect(w5Controller(real).tutorial).toBeNull();
+    expect(w5Controller(real).match.state.config.lawn.lava?.tiles ?? []).toHaveLength(0);
+  });
+
+  it('twistShown picks lava on a lava lawn by the step id, and by default after fog, ice and rocks', () => {
+    const lava = w5Controller(W5['p5-1']!).match.state.config.lawn;
+    expect(twistShown(lava, 'p5-1.lava')).toBe('lava');
+    expect(twistShown(lava, 'anything')).toBe('lava');
+    expect(twistShown(NO_TWIST, 'p5-1.lava')).toBeNull();
+    expect(twistShown({ ...lava, lava: { ...lava.lava!, tiles: [] } }, 'p5-1.lava')).toBeNull();
+    const rocks = { ...lava, rocks: [3] };
+    expect(twistShown(rocks, 'x.rocks')).toBe('rocks');
+    expect(twistShown(rocks, 'x.lava')).toBe('lava');
+    expect(twistShown(rocks, 'x')).toBe('rocks');
+    expect(twistShown({ ...lava, fog: 5 }, 'x')).toBe('fog');
+    expect(twistShown({ ...lava, ice: { lanes: [1], speed: 1.6 } }, 'x')).toBe('ice');
+  });
+
+  it('the fog, ice and rocks steps still pick their own twists on a lava lawn too', () => {
+    const lava = w5Controller(W5['p5-1']!).match.state.config.lawn;
+    const all = { ...lava, fog: 5, rocks: [3], ice: { lanes: [1], speed: 1.6 } };
+    expect(twistShown(all, 'a.fog')).toBe('fog');
+    expect(twistShown(all, 'a.ice')).toBe('ice');
+    expect(twistShown(all, 'a.rocks')).toBe('rocks');
+    expect(twistShown(all, 'a.lava')).toBe('lava');
+  });
+});
+
+describe.each([
+  ['p5-1', 'plants', 'peashooter'],
+] as const)('%s: the %s lava pan', (id, side, card) => {
+  const def = W5[id]!;
+  const step = `${id}.lava`;
+
+  it('holds the match from its first tick with no glove; the lava twist shows; 3 s on the glove says "tap"; Pause waits', () => {
+    const c = w5Controller(def);
+    const t = c.tutorial!;
+    expect(t.current?.id).toBe(step);
+    c.step();
+    run(c, 2);
+    expect(t.holding).toBe(true);
+    expect(t.twist.peek()).toEqual({ step, kind: 'lava', holding: true });
+    expect(t.glove.peek()).toBeNull();
+    run(c, seconds(TWIST_HINT_SECONDS) - 5);
+    expect(t.glove.peek()).toBeNull();
+    run(c, 5);
+    expect(t.glove.peek()).toEqual({ aim: { kind: 'tap' }, holding: true, step });
+    run(c, seconds(30));
+    expect(tick(c)).toBe(1);
+    c.setPaused(true);
+    run(c, seconds(5));
+    c.tapTwist(); // a tap on the menu is no tap on the pan
+    expect(t.current?.id).toBe(step);
+    c.setPaused(false);
+    expect(t.holding).toBe(true);
+  });
+
+  it('any tap ends it - the tap itself does nothing else; the match runs on', () => {
+    const taps: ((c: BattleController) => void)[] = [
+      (c) => { c.click({ lane: 0, col: 3 }, null); },
+      (c) => { c.click({ lane: 2, col: side === 'plants' ? 1 : 9 }, null); },
+      (c) => { c.click(null, null); },
+      (c) => c.select(card),
+      (c) => c.toggleShovel(),
+      (c) => c.tapTwist(),
+    ];
+    for (const tap of taps) {
+      const c = w5Controller(def);
+      run(c, 4);
+      tap(c);
+      expect(c.tutorial!.current).toBeNull();
+      expect(c.tutorial!.taught.peek()).toEqual([step]);
+      expect(c.tutorial!.twist.peek()).toBeNull();
+      expect(c.hud.denied.peek()).toBe(0);
+      run(c, 30);
+      expect(c.match.state.units.filter((u) => u.faction === side)).toHaveLength(0);
+      expect(tick(c)).toBe(31);
+    }
+  });
+
+  it('shows once per player; HELP (replay) shows it again', () => {
+    const save = { ...w5Save(side), teached: [step] };
+    expect(w5Controller(def, 3, save).tutorial).toBeNull();
+    const again = w5Controller(def, 3, save, true);
+    run(again, 3);
+    expect(again.tutorial!.twist.peek()?.kind).toBe('lava');
+  });
+});
+
+describe('the hot-tile mark and placing on lava (Review Focus 2)', () => {
+  const lit = (c: BattleController): number[] => {
+    c.placeTiles();
+    const out: number[] = [];
+    for (let i = 0; i < c.placeable.length; i++) if (c.placeable[i] === 1) out.push(i);
+    return out;
+  };
+  const afterPan = (def: LevelDef): BattleController => {
+    const c = w5Controller(def);
+    run(c, 3);
+    c.tapTwist();
+    c.match.state.players[def.side].energy = 1000;
+    return c;
+  };
+  const lavaTiles = W5['p5-1']!.twist!.lavaTiles!;
+
+  it('plants: a held plant card lights every lava tile of a plant column (the place mark the lawn draws hot); the pan shows none', () => {
+    const c = w5Controller(W5['p5-1']!);
+    run(c, 3);
+    c.match.state.players.plants.energy = 1000;
+    expect(lit(c)).toEqual([]); // the pan holds: nothing is lit
+    c.tapTwist();
+    c.select('peashooter');
+    const now = lit(c);
+    for (const t of lavaTiles) if (t % COLS < 8) expect(now, String(t)).toContain(t);
+  });
+
+  it('the marks clear on release and on Pause', () => {
+    const c = afterPan(W5['p5-1']!);
+    c.select('peashooter');
+    expect(lit(c).length).toBeGreaterThan(0);
+    c.select(null);
+    expect(lit(c)).toEqual([]);
+    c.select('peashooter');
+    expect(lit(c).length).toBeGreaterThan(0);
+    c.setPaused(true);
+    expect(lit(c)).toEqual([]);
+    c.setPaused(false);
+    expect(lit(c).length).toBeGreaterThan(0);
+  });
+
+  it('a plant placed on lava is accepted (and it burns); a rock is still refused', () => {
+    const def: LevelDef = { ...W5['p5-1']!, twist: { lavaTiles, rocks: [0 * 8 + 5] } };
+    const c = afterPan(def);
+    const lane = Math.floor(lavaTiles[0]! / COLS);
+    const col = lavaTiles[0]! % COLS;
+    expect(c.match.check({ type: 'place', faction: 'plants', unit: 'peashooter', lane, col })).toBeNull();
+    expect(c.match.check({ type: 'place', faction: 'plants', unit: 'peashooter', lane: 0, col: 5 })).toBe('rock');
+    c.select('peashooter');
+    const now = lit(c);
+    expect(now).toContain(lavaTiles[0]!);
+    expect(now).not.toContain(0 * COLS + 5);
+    expect(c.click({ lane, col }, null)).toBeNull();
+    run(c, 3);
+    expect(c.match.state.units.some((u) => u.faction === 'plants' && u.lane === lane)).toBe(true);
+  });
+});

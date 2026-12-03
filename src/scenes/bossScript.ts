@@ -4,6 +4,7 @@ import { rocks } from '../adventure/levels/helpers';
 import { ALL_CARDS } from '../data/units';
 import { Match, defaultConfig } from '../sim/match';
 import { NO_TWIST } from '../sim/lawn';
+import { COLS } from '../sim/types';
 import type { BossConfig, BossKey, LawnConfig, MatchConfig, PreparedUnit, ScriptEntry, StatusKind } from '../sim/types';
 
 // The boss demo's match (`?scene=boss-demo`): a level in mode 'boss' where every pattern of the
@@ -29,6 +30,10 @@ import type { BossConfig, BossKey, LawnConfig, MatchConfig, PreparedUnit, Script
 //               (Peashooters, a Walnut wall on column 7), Brain Eaters down the outer lanes.
 //   glowcap     the zombies' world-4 boss, in the Meadow's fog (reach 5, as at z4-8): the Oak's waves.
 //
+//   zombieKing    the plants' world-5 boss, over the Citadel's lava (as at p5-8: two tiles in its own lane, four round the
+//                 garden): the Titan's garden (Peashooters, a Walnut wall on column 7), Brain Eaters down the outer lanes.
+//   kingSunflower the zombies' world-5 boss, on the Backyard's plain lawn (no twist, as at z5-8): the Oak's waves.
+//
 // The world-2 bosses fight with a demo table of their own (`demoBalance`): two phases and a strike
 // (the Howler's blinding howl, the Melon's freeze) on a quick clock, so every show of theirs can be
 // seen in a minute whatever `Balance.bosses` holds. The world-3 bosses fight their shipped numbers
@@ -44,6 +49,8 @@ export const BOSS_DEMO: Record<BossKey, BossConfig> = {
   cactusKing: { key: 'cactusKing', faction: 'plants', lane: 2 },
   yeti: { key: 'yeti', faction: 'zombies', lane: 2 },
   glowcap: { key: 'glowcap', faction: 'plants', lane: 2 },
+  zombieKing: { key: 'zombieKing', faction: 'zombies', lane: 2 },
+  kingSunflower: { key: 'kingSunflower', faction: 'plants', lane: 2 },
 };
 
 const plant = (unit: PreparedUnit['unit'], lane: number, col: number, level = 1): PreparedUnit =>
@@ -110,6 +117,9 @@ const DEMO_LAWN: Record<BossKey, LawnConfig> = {
   // The Tundra's ice on the Yeti's own lane and the two outer ones (as p4-8), the Meadow's fog 5 for the Glowcap (as z4-8).
   yeti: { ...NO_TWIST, ice: { lanes: [0, 2, 4], speed: 1.6 } },
   glowcap: { ...NO_TWIST, fog: 5 },
+  // The Citadel's lava as at p5-8 (lane, column): two tiles in the King's own lane, four round the garden. King Sunflower has no twist.
+  zombieKing: { ...NO_TWIST, lava: { tiles: ([[2, 4], [2, 5], [0, 6], [4, 6], [1, 3], [3, 3]] as const).map(([lane, col]) => lane * COLS + col), dps: BALANCE.twists.lava.dps, burnTicks: seconds(BALANCE.twists.lava.burnSeconds) } },
+  kingSunflower: NO_TWIST,
 };
 
 /** The demo's setup: mode 'boss' with `boss`, the plain opponent above, no energy to spend, sudden death off. */
@@ -194,6 +204,16 @@ const DEMO_YETI_HP = 4500;
 const DEMO_GLOWCAP_HP = 12000;
 DEMO_BOSSES.yeti = { ...(BALANCE.bosses.yeti as Balance['bosses'][BossKey]), hp: DEMO_YETI_HP };
 DEMO_BOSSES.glowcap = { ...(BALANCE.bosses.glowcap as Balance['bosses'][BossKey]), hp: DEMO_GLOWCAP_HP };
+
+/**
+ * The world-5 bosses' demo rows: the shipped patterns with the hp pinned here (as the world-4 bosses'), whatever the level
+ * tasks tune `Balance.bosses` to. The King's is low enough that both shield marks and its phase 3 show against the Titan's
+ * garden; King Sunflower's is the first shipped value.
+ */
+const DEMO_KING_HP = 4500;
+const DEMO_KING_SUNFLOWER_HP = 13000;
+DEMO_BOSSES.zombieKing = { ...(BALANCE.bosses.zombieKing as Balance['bosses'][BossKey]), hp: DEMO_KING_HP };
+DEMO_BOSSES.kingSunflower = { ...(BALANCE.bosses.kingSunflower as Balance['bosses'][BossKey]), hp: DEMO_KING_SUNFLOWER_HP };
 
 /**
  * The Cactus King's shipped row with its phase 2 reordered so the Walnuts show before it falls at 47 s:

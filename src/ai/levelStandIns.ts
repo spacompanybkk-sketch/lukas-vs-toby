@@ -363,6 +363,10 @@ export interface BossAnswer {
  *   a recipe in its lane: a Peashooter at column 1, a Torchwood at column 3 in front of it (fire
  *   peas), over the rocks of its lane; the average player puts three Peashooters. The Cactus King
  *   (a plant boss) has no entry: only the expert's strike dodge knows its rockfall.
+ * - Zombie King: its crystal dome bounces straight shots and its lane has lava at columns 4-5, so the
+ *   expert follows a recipe in its lane: a Walnut Bomb at column 3 (a wall: it stops on the lava
+ *   and burns), a Mango-pult at 1, a Kernel-pult at 2; the average player puts three Peashooters.
+ *   King Sunflower (a plant boss) has no entry: only the expert's strike dodge knows its sunbeam.
  * - Yeti: its snow fort bounces straight shots, so the expert follows a recipe in its lane: a Walnut
  *   Bomb at column 4 (the pups), a Mango-pult at column 2, a Pumpkin Squash at column 3; the average
  *   player puts three Peashooters. The Glowcap (a plant boss) has no entry: only the expert's strike
@@ -379,6 +383,13 @@ export const BOSS_ANSWER: Readonly<Partial<Record<BossKey, Readonly<Record<'aver
     expert: {
       cards: ['walnutBomb', 'mangoPult', 'pumpkinSquash'], want: 3,
       recipe: [['walnutBomb', 4], ['mangoPult', 2], ['pumpkinSquash', 3]],
+    },
+    average: { cards: ['peashooter'], want: 3 },
+  },
+  zombieKing: {
+    expert: {
+      cards: ['walnutBomb', 'mangoPult', 'kernelPult'], want: 3,
+      recipe: [['walnutBomb', 3], ['mangoPult', 1], ['kernelPult', 2]],
     },
     average: { cards: ['peashooter'], want: 3 },
   },

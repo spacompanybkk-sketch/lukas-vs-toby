@@ -44,22 +44,24 @@ export const TWIST_HINT_SECONDS = 3;
 export const FOE_WINDOW = 2;
 
 /** The twists a `twist` step can show. */
-export type TwistShowKind = 'fog' | 'ice' | 'rocks';
+export type TwistShowKind = 'fog' | 'ice' | 'rocks' | 'lava';
 
 /**
  * The twist a `twist` step shows on this lawn, or null when the lawn has none it can show (the
- * step is then left out). The step's id ending `.fog`, `.ice` or `.rocks` picks between them when
- * the lawn has several; with none picked, fog and ice come before rocks (a lawn whose only twist
- * is rocks shows rocks).
+ * step is then left out). The step's id ending `.fog`, `.ice`, `.rocks` or `.lava` picks between
+ * them when the lawn has several; with none picked, fog and ice come before rocks, and lava last
+ * (a lawn whose only twist is rocks shows rocks).
  */
 export function twistShown(lawn: LawnConfig, id: string): TwistShowKind | null {
   const fog = lawn.fog !== null;
   const ice = lawn.ice !== null && lawn.ice.lanes.length > 0;
   const rocks = lawn.rocks.length > 0;
+  const lava = lawn.lava !== null && lawn.lava.tiles.length > 0;
+  if (id.endsWith('.lava') && lava) return 'lava';
   if (id.endsWith('.ice') && ice) return 'ice';
   if (id.endsWith('.fog') && fog) return 'fog';
   if (id.endsWith('.rocks') && rocks) return 'rocks';
-  return fog ? 'fog' : ice ? 'ice' : rocks ? 'rocks' : null;
+  return fog ? 'fog' : ice ? 'ice' : rocks ? 'rocks' : lava ? 'lava' : null;
 }
 
 /** What the glove points at. */

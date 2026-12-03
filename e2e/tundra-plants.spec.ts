@@ -100,6 +100,11 @@ async function toMap(page: Page, world = 4): Promise<void> {
   await press(page.locator(`[data-side="${SIDE}"]`));
   await expect(page.locator('[data-screen="map"]')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window.__lvt as any).map?.isOpen)).toBe(true);
+  // With world 4 won the map opens on world 5 (the finale): step back to the island asked for.
+  if (world === 4) {
+    await expect.poll(() => page.locator('[data-screen="map"]').getAttribute('data-world')).toMatch(/^[45]$/);
+    if (await page.locator('[data-screen="map"]').getAttribute('data-world') === '5') await press(page.locator('[data-action="world-prev"]'));
+  }
   await expect(page.locator('[data-screen="map"]')).toHaveAttribute('data-world', String(world));
   await expect.poll(() => page.locator('[data-stone][data-placed]').count()).toBe(8);
 }
@@ -587,8 +592,14 @@ test('p4-8: the Yeti - entrance card, boss bar with its face, snow pups, club sl
   await expect(page.locator(`[data-coins-earned="${30 * stars}"]`)).toBeVisible();
   expect((await progress(page)).coins).toBe(coins + 30 * stars);
   // The Tundra's last level: no level after it, so no next-level button.
-  await expect(page.locator('[data-action="next-level"]')).toHaveCount(0);
+  // World 4's last level now leads on to the finale world: the next-level picture button goes to p5-1.
+  await expect(page.locator('[data-action="next-level"][data-next="p5-1"]')).toBeVisible();
   await press(page.locator('[data-screen="result"] [data-action="map"]'));
+  await expect(page.locator('[data-screen="map"]')).toHaveAttribute('data-world', '5');
+  await expect.poll(() => page.evaluate(() => (window.__lvt as any).map?.isOpen)).toBe(true);
+  await press(page.locator('[data-action="world-prev"]'));
+  await expect(page.locator('[data-screen="map"]')).toHaveAttribute('data-world', '4');
+  await expect.poll(() => page.locator('[data-stone][data-placed]').count()).toBe(8);
   await expect(page.locator('[data-stone="p4-8"]')).toHaveAttribute('data-stars', String(stars));
   await expect(page.locator('[data-stone][data-state="done"]')).toHaveCount(8);
   expect(await glContexts(page)).toBe(1);
@@ -616,6 +627,8 @@ test('ten Tundra level <-> map round trips (plants): one WebGL context, the GPU\
     await expect(page.locator(`[data-level-result="${id}"]`)).toBeVisible({ timeout: 30_000 });
     await press(page.locator('[data-screen="result"] [data-action="map"]'));
     await expect.poll(() => page.evaluate(() => (window.__lvt as any).map?.isOpen)).toBe(true);
+    // With world 4 won the map comes back on world 5: step back to world 4 for the next round.
+    if (await page.locator('[data-screen="map"]').getAttribute('data-world') === '5') await press(page.locator('[data-action="world-prev"]'));
     expect(await glContexts(page), `round ${round + 1}`).toBe(1);
   }
   for (const n of counts.slice(2)) expect(n, `geometries on the map: ${counts.join(', ')}`).toBe(counts[2]);

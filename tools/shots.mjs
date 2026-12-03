@@ -529,6 +529,63 @@ const SCENARIOS = [
       frames: times.map((t, i) => ({ suffix: `t${t}`, run: (page) => (i === 0 ? Promise.resolve() : open(page, url(t))) })),
     };
   }),
+  // The Citadel's and the Backyard's finale bosses (step 5 Task 2) as models and their moves, then each in its own world at the
+  // iPad's size (1024x650): entrance, each wind-up, strike, each shield, phase 2 and 3, defeat.
+  { name: 'gallery-bosses-w5', url: '/?scene=gallery&models=zombieKing,kingSunflower&t=0.4&cloud=fake' },
+  moves('zombieKing', [
+    // (A part shown stays shown for the frames after it: the plain moves first.)
+    ['windup', 'ability', 1.3], ['slam', 'ability', 1.62], ['pour', 'shoot', 1.0], ['roar', 'cheer', 0.3], ['topple', 'die', 0.9],
+    ['crown', 'idle', 0.4, ['crownGlow']], ['cape', 'idle', 0.4, ['capeFire']],
+  ]),
+  moves('kingSunflower', [
+    ['spit', 'shoot', 0.3], ['shake', 'ability', 0.2], ['gather', 'cheer', 0.2], ['droop', 'die', 1.0],
+    ['petals', 'idle', 0.4, ['petalsL', 'petalsR']],
+  ]),
+  ...[
+    // The King over the Citadel's lava (lane 2 columns 4-5, as p5-8), its shipped patterns with the demo's own hp (4500): it falls at 56.2 s.
+    ['boss-zombieKing-enter', 'zombieKing', [0.5, 1.0]],
+    ['boss-zombieKing-summon', 'zombieKing', [8.05, 8.6]], // two Brain Eaters at 8 s
+    ['boss-zombieKing-shield', 'zombieKing', [16.5, 18.5]], // the crystal dome from 16.1 s (up for 7 s), the crown blazing
+    ['boss-zombieKing-pour', 'zombieKing', [20.4, 21.3, 21.95]], // the lava pour winds up 20.1-22.1 s on three tiles: streams hang and come down
+    ['boss-zombieKing-blow', 'zombieKing', [22.15, 22.5, 23.0]], // the blow: splashes on the tiles, burning
+    ['boss-zombieKing-phase2', 'zombieKing', [26, 31]], // the crown blazing, a Necromancer after the dome
+    ['boss-zombieKing-shield2', 'zombieKing', [36, 38.5]], // the second dome from 35.6 s, the cape on fire
+    ['boss-zombieKing-lane', 'zombieKing', [40.0, 41.0, 41.6, 41.75, 42.3]], // the lane pour winds up 39.6-41.6 s, lands, splashes ten tiles
+    ['boss-zombieKing-phase3', 'zombieKing', [45, 49]], // phase 3: a Trident Zombie, a slam every 6 s
+    ['boss-zombieKing-slam', 'zombieKing', [53.3, 54.2, 54.7]], // the sceptre slam winds up 53.1-54.6 s
+    ['boss-zombieKing-defeat', 'zombieKing', [56.4, 57.0, 57.8, 58.6]], // falls at 56.2 s; its crystals break
+    // King Sunflower on the Backyard's lawn, its shipped patterns with the demo's own hp (13000): it falls at 51.7 s.
+    ['boss-kingSunflower-enter', 'kingSunflower', [0.5, 1.0]],
+    ['boss-kingSunflower-barrage', 'kingSunflower', [9.05, 9.3, 9.9]], // it spits three seeds at 9 s
+    ['boss-kingSunflower-summon', 'kingSunflower', [21.05, 21.5]], // two Peashooters at 21 s
+    ['boss-kingSunflower-barrage2', 'kingSunflower', [30.2, 30.6]],
+    ['boss-kingSunflower-shield', 'kingSunflower', [34.5, 36]], // the petals close at 34.6 s (up for 8 s)
+    ['boss-kingSunflower-beam', 'kingSunflower', [37.8, 38.8, 39.6, 40.0, 40.6]], // the sunbeam winds up 38.1-40.6 s on one lane, then lands, burning
+    ['boss-kingSunflower-shield2', 'kingSunflower', [44, 46]], // the petals close again at 43.7 s
+    ['boss-kingSunflower-beam2', 'kingSunflower', [47.3, 48.5, 49.4, 49.7, 50.2]], // the two-lane sunbeam winds up 47.1-49.6 s
+    ['boss-kingSunflower-defeat', 'kingSunflower', [51.9, 52.4, 53.2, 54.0]], // falls at 51.7 s
+  ].map(([name, boss, times]) => {
+    const url = (t) => `/?scene=boss-demo&boss=${boss}&seed=1&t=${t}&cloud=fake`;
+    return {
+      name,
+      url: url(times[0]),
+      viewport: { width: 1024, height: 650 },
+      frames: times.map((t, i) => ({ suffix: `t${t}`, run: (page) => (i === 0 ? Promise.resolve() : open(page, url(t))) })),
+    };
+  }),
+  // The two close up (`&focus=lane,x,half`): the King at the zombies' edge, King Sunflower at the plant base.
+  ...[
+    ['boss-zombieKing-close', 'zombieKing', [1.0, 17, 21.5, 22.4, 36.5, 56.8], '2,6.6,2.4'],
+    ['boss-kingSunflower-close', 'kingSunflower', [1.0, 9.2, 35.5, 39.5, 52.2], '2,1.2,2.6'],
+  ].map(([name, boss, times, focus]) => {
+    const url = (t) => `/?scene=boss-demo&boss=${boss}&seed=1&t=${t}&focus=${focus}&cloud=fake`;
+    return {
+      name,
+      url: url(times[0]),
+      viewport: { width: 1024, height: 650 },
+      frames: times.map((t, i) => ({ suffix: `t${t}`, run: (page) => (i === 0 ? Promise.resolve() : open(page, url(t))) })),
+    };
+  }),
   // A boss's strike (worlds machinery Task 5): the demo's test-only Titan (`&strike=`), its warning
   // on four tiles (3.5 s), its blow (5.05 s), its warning on a whole lane (9.5 s), in each tint.
   ...['stun', 'blind', 'burn', 'none'].map((status) => {

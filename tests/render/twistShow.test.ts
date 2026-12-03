@@ -1,7 +1,7 @@
 import { Box3, Color, Mesh, Vector3 } from 'three';
 import type { Material } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { GHOST_PUFF, GHOST_SKID, ICE_LIGHT, TwistShow } from '../../src/render/world/TwistTiles';
+import { GHOST_PUFF, GHOST_SKID, GHOST_SMOKE, ICE_LIGHT, TwistShow } from '../../src/render/world/TwistTiles';
 import { ModelInstance } from '../../src/render/voxel/rig';
 import { allocationsIn } from './allocations';
 import { NO_TWIST } from '../../src/sim/lawn';
@@ -669,5 +669,176 @@ describe('TwistShow: fog on the zombies\' side', () => {
     expect(show.disposed).toBe(true);
     expect(show.group.children).toHaveLength(0);
     expect(show.group.parent).toBeNull();
+  });
+});
+
+// Worlds step 5, Task 3: the lava show (plan Ruling 7). The ghosts are pictures only.
+const LAVA_TILES = [1 * 10 + 3, 2 * 10 + 4, 3 * 10 + 6, 4 * 10 + 2];
+const lavaLawn = (tiles: number[] = LAVA_TILES): LawnConfig => ({ ...NO_TWIST, lava: { tiles, dps: 15, burnTicks: 60 } });
+const matOf = (o: Mesh['parent']): { emissiveIntensity: number; opacity: number } => {
+  let found: unknown = null;
+  o!.traverse((c) => { if (c instanceof Mesh && found === null) found = c.material; });
+  return found as { emissiveIntensity: number; opacity: number };
+};
+
+describe('TwistShow: lava', () => {
+  it('acts on the lava tile nearest the middle lane in a plant column, and pulses it', () => {
+    const show = new TwistShow('lava', lavaLawn(), puffs());
+    expect(show.hot).toEqual({ lane: 2, col: 4 });
+    expect(show.lane).toBe(2);
+    const [pulse] = named(show, 'lava-pulse');
+    expect(pulse!.position.x).toBeCloseTo(4.5, 5);
+    expect(pulse!.position.z).toBeCloseTo(2.5, 5);
+    // Lava past the plant columns only: still shows, on the first tile it has.
+    const far = new TwistShow('lava', lavaLawn([2 * 10 + 9]), puffs());
+    expect(far.hot).toEqual({ lane: 2, col: 9 });
+    show.dispose();
+    far.dispose();
+  });
+
+  it('plants: the ghost Peashooter drops onto the tile, smokes, flashes red twice, fades; then the Brain Eater crosses; one loop', () => {
+    const fx = puffs();
+    const show = new TwistShow('lava', lavaLawn(), fx);
+    const shooter = show.shooter!.object;
+    const walker = show.walker!.object;
+    expect(shooter.name).toBe('ghost-peashooter');
+    expect(walker.name).toBe('ghost-brainEater');
+    const hx = show.hot.col + 0.5;
+    const sm = matOf(shooter);
+    let highest = 0;
+    let landed = false;
+    let flashes = 0;
+    let wasOn = false;
+    let minOpacity = 1;
+    let shooterFirst = -1;
+    let walkerFirst = -1;
+    for (let i = 0; i < 60 * 14 && show.loops === 0; i++) {
+      show.update(1 / 60);
+      if (shooter.visible) {
+        if (shooterFirst < 0) shooterFirst = i;
+        highest = Math.max(highest, shooter.position.y);
+        if (Math.abs(shooter.position.x - hx) < 0.01 && shooter.position.y === 0) landed = true;
+        const on = sm.emissiveIntensity > 0.5;
+        if (on && !wasOn) flashes += 1;
+        wasOn = on;
+        minOpacity = Math.min(minOpacity, sm.opacity);
+      }
+      if (walker.visible && walkerFirst < 0) walkerFirst = i;
+    }
+    expect(highest).toBeGreaterThan(1.5);
+    expect(landed).toBe(true);
+    expect(flashes).toBe(2);
+    expect(minOpacity).toBeLessThan(0.2); // it fades away
+    expect(shooterFirst).toBeLessThan(walkerFirst); // the plants' side: the plant first
+    expect(fx.colors.length).toBeGreaterThanOrEqual(1);
+    expect(fx.colors.every((c) => c === GHOST_SMOKE)).toBe(true);
+    expect(show.loops).toBe(1);
+    show.dispose();
+  });
+
+  it('zombies: the walker leads, crossing the tile slowly and flashing red; the plant comes after', () => {
+    const show = new TwistShow('lava', lavaLawn(), puffs(), 'zombies');
+    expect(show.zombieFirst).toBe(true);
+    const shooter = show.shooter!.object;
+    const walker = show.walker!.object;
+    const hx = show.hot.col + 0.5;
+    const wm = matOf(walker);
+    let walkerFirst = -1;
+    let shooterFirst = -1;
+    let flashed = false;
+    let lastX = Number.POSITIVE_INFINITY;
+    let lastT = -1;
+    const speeds: { x: number; v: number }[] = [];
+    for (let i = 0; i < 60 * 14 && show.loops === 0; i++) {
+      show.update(1 / 60);
+      if (walker.visible) {
+        if (walkerFirst < 0) walkerFirst = i;
+        if (wm.emissiveIntensity > 0.5) flashed = true;
+        if (lastT === i - 1 && lastX !== Number.POSITIVE_INFINITY) speeds.push({ x: walker.position.x, v: (lastX - walker.position.x) * 60 });
+        lastX = walker.position.x;
+        lastT = i;
+      }
+      if (shooter.visible && shooterFirst < 0) shooterFirst = i;
+    }
+    expect(walkerFirst).toBeGreaterThanOrEqual(0);
+    expect(walkerFirst).toBeLessThan(shooterFirst);
+    expect(flashed).toBe(true);
+    const onTile = speeds.filter((s) => Math.abs(s.x - hx) < 0.4).map((s) => s.v);
+    const offTile = speeds.filter((s) => Math.abs(s.x - hx) > 1).map((s) => s.v);
+    expect(onTile.length).toBeGreaterThan(10);
+    expect(Math.max(...onTile)).toBeLessThan(Math.min(...offTile)); // slower on the lava
+    show.dispose();
+  });
+
+  it('one loop is the whole show, and it goes round again', () => {
+    for (const side of ['plants', 'zombies'] as const) {
+      const show = new TwistShow('lava', lavaLawn(), puffs(), side);
+      play(show, 20);
+      expect(show.loops).toBeGreaterThanOrEqual(2);
+      show.dispose();
+    }
+  });
+
+  it('the camera box frames the tile and the walk, inside the lawn, and is the same object every frame', () => {
+    const show = new TwistShow('lava', lavaLawn(), puffs());
+    const box = show.box;
+    play(show, 3);
+    expect(show.box).toBe(box);
+    expect(show.pan).toEqual([box]);
+    expect(box.x[0]).toBeLessThanOrEqual(show.hot.col + 0.5 - 1.5);
+    expect(box.x[1]).toBeGreaterThanOrEqual(show.hot.col + 0.5 + 2);
+    expect(box.x[0]).toBeGreaterThanOrEqual(-1);
+    expect(box.x[1]).toBeLessThanOrEqual(11);
+    expect(box.z[0]).toBeLessThanOrEqual(show.lane);
+    expect(box.z[1]).toBeGreaterThanOrEqual(show.lane + 1);
+    show.dispose();
+  });
+
+  it('plays without allocating', () => {
+    for (const side of ['plants', 'zombies'] as const) {
+      const show = new TwistShow('lava', lavaLawn(), { puff() {} }, side);
+      play(show, 1);
+      expect(allocationsIn(() => {
+        for (let i = 0; i < 60 * 14; i++) show.update(1 / 60);
+      }), side).toEqual({});
+      show.dispose();
+    }
+  });
+
+  it('frees every geometry and material it made (both ghosts and the pulse), and leaves the models\' shared geometry alone', () => {
+    const show = new TwistShow('lava', lavaLawn(), puffs());
+    const own: Mesh[] = [];
+    const shared: Mesh[] = [];
+    const models = [show.shooter!.object, show.walker!.object];
+    show.group.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      let p: typeof o.parent = o;
+      let inModel = false;
+      while (p !== null) { if (models.includes(p)) inModel = true; p = p.parent; }
+      (inModel ? shared : own).push(o);
+    });
+    expect(own.map((m) => m.name)).toEqual(['lava-pulse']);
+    const freedGeometry = new Set<unknown>();
+    const freedMaterial = new Set<unknown>();
+    for (const m of [...own, ...shared]) {
+      m.geometry.addEventListener('dispose', () => { freedGeometry.add(m.geometry); });
+      (m.material as Mesh['material'] & { addEventListener: Function }).addEventListener('dispose', () => { freedMaterial.add(m.material); });
+    }
+    show.dispose();
+    for (const m of own) expect(freedGeometry.has(m.geometry), m.name).toBe(true);
+    for (const m of shared) expect(freedGeometry.has(m.geometry)).toBe(false);
+    for (const m of [...own, ...shared]) expect(freedMaterial.has(m.material), m.name).toBe(true);
+    expect(show.disposed).toBe(true);
+    expect(show.group.children).toHaveLength(0);
+    show.update(1 / 60);
+    show.dispose();
+  });
+
+  it('the fog, ice and rocks pans are unchanged by it: no hot tile, no pulse', () => {
+    for (const [kind, lawn] of [['fog', fogLawn(6)], ['ice', iceLawn([1, 3])], ['rocks', rocksLawn(ROCKS)]] as const) {
+      const show = new TwistShow(kind, lawn, puffs());
+      expect(named(show, 'lava-pulse'), kind).toHaveLength(0);
+      show.dispose();
+    }
   });
 });

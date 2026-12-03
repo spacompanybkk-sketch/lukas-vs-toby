@@ -102,6 +102,32 @@ export async function forceResult(page: Page, loser: Side): Promise<void> {
   expect(await page.evaluate(() => (window.__lvt as any).session.controller.hud.result.value !== null)).toBe(true);
 }
 
+/**
+ * A boss fight's zombie crowd: a Skeleton Warrior and a Brain Eater down every lane (energy topped up), never
+ * more than a child's crowd (30) at once, so the boss always has someone to fight and is not bitten down before
+ * its phases are seen. Each zombie is a player's command queued on the controller and carried by one ordinary
+ * step (`fastForward(1)`), never a raw `match.step`: with the boss at its last hp a raw step can be the one that
+ * ends the match, and a winner decided outside the controller's step is never published (`hud.result` stays
+ * null and `over()` then holds every later step), so no result and no ending ever come (the z5-8 flake).
+ */
+export function sendZombieWave(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    const lvt = window.__lvt as any;
+    const c = lvt.session.controller;
+    if (c.match.state.winner !== null) return;
+    if (c.match.state.units.filter((u: any) => u.faction === 'zombies').length >= 30) return;
+    for (const lane of [0, 1, 2, 3, 4]) {
+      for (const unit of ['skeletonWarrior', 'brainEater']) {
+        if (c.match.state.winner !== null) return;
+        c.match.state.players.zombies.energy = 5000;
+        c.match.state.players.zombies.recharge = {};
+        c.queue({ type: 'place', faction: 'zombies', unit, lane, col: 9 });
+        lvt.fastForward(1);
+      }
+    }
+  });
+}
+
 /** From a fresh page to a live battle. */
 export async function startBattle(page: Page, side: Side, skill: Skill = 'medium'): Promise<void> {
   await openTitle(page);

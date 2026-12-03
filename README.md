@@ -39,8 +39,8 @@ there in the dev server, and in a production build only when the address has `?d
 as well. Among them: `__lvt.setWorld('desert')` dresses the stage as a world (with its sample
 twist, or the lawn config given) until the next screen change, and
 `__lvt.previewWorlds(true, [2, 3, 4, 5])` puts stand-in worlds on the Adventure map (copies of
-world 1 carrying each arena's twist) on every world that has no real levels yet; a world with
-real levels (the Moonlit Meadow, the Frozen Tundra, the Desert Canyon) is never copied over. The twist and map e2e
+world 1 carrying each arena's twist) on every world that has no real levels; a world with
+real levels (all five worlds now have them) is never copied over. The twist and map e2e
 play the stand-ins.
 
 ### Checking speed on the iPad (`?fps`)
@@ -176,14 +176,16 @@ bar (a tap skips it).
 
 ## Worlds
 
-The Adventure travels five worlds. Lukas's plants go **Backyard → Meadow → Desert → Tundra →
-Citadel**; Toby's zombies come the other way, so his world 1 is the Citadel (`arenaOf` in
-`src/data/worlds.ts`). Each side has four worlds of levels so far: the plants the Backyard, the
-Moonlit Meadow, the Desert Canyon and the Frozen Tundra, the zombies the Citadel, the Frozen
-Tundra, the Desert Canyon and the Moonlit Meadow (all below); world 5 is a padlocked island on both
-sides. The level ids keep each side's own order (`p2-…` is the Meadow, `z2-…` the Tundra, `p3-…`
-and `z3-…` the Desert on either side, `p4-…` the Tundra and `z4-…` the Meadow). World 4 opens
-when the side has won p3-8 / z3-8, and not before.
+The Adventure travels five worlds a side, and the campaign is complete. Lukas's plants go **Backyard →
+Meadow → Desert → Tundra → Citadel**; Toby's zombies come the other way, so his world 1 is the Citadel
+(`arenaOf` in `src/data/worlds.ts`) and his world 5 is the Backyard, the road home to Lukas's treehouse.
+Every world has eight levels on both sides: the plants the Backyard, the Moonlit Meadow, the Desert
+Canyon, the Frozen Tundra and the Dark Citadel, the zombies the Citadel, the Frozen Tundra, the Desert
+Canyon, the Moonlit Meadow and the Backyard finale (all below). The level ids keep each side's own order
+(`p2-…` is the Meadow, `z2-…` the Tundra, `p3-…` and `z3-…` the Desert on either side, `p4-…` the Tundra,
+`z4-…` the Meadow, `p5-…` the Citadel and `z5-…` the Backyard). World 5 opens when the side has won p4-8 /
+z4-8, and not before. The last stone of world 5 is each side's finale: a first win of it plays the
+side's campaign ending, and after it there is no next level (the map stays on world 5 with a trophy).
 
 | World | Look | Weather | Twist | Music |
 |--|--|--|--|--|
@@ -477,6 +479,153 @@ and 70-78%, so z4-6 and z4-8 are easier for him than z4-4, z4-5 and z4-7 (their 
 The e2e tap walk (`LVT_W4_WALK=1`) plays at Medium income with one random-lane card every 3.4 s. It lost 12 of 12 before the
 easing; after it, it won z4-1, won 0 of 9 tries on z4-2 and 0 of 8 on z4-3.
 
+### Dark Citadel (plants, world 5)
+
+Lukas's finale, `p5-1` … `p5-8` (`src/adventure/levels/p5.ts`), opens when he has won p4-8 (the next-level
+button leads straight on). Dark stone, obsidian, a lava glow, drifting embers, a low driving tune. The
+twist is lava, `twist: { lavaTiles: [...] }` (`lane * 10 + col`): whatever stands on a lava tile burns,
+plants and zombies alike, and the King too. Planting on lava is allowed, so the lesson is a picture and not
+a refusal: never plant on it, let the zombies stand on it. World 5 teaches no new card and unlocks none.
+
+**The lava lesson.** p5-1 opens on the lava pan: the match holds, a see-through Peashooter drops onto a
+lava tile, smokes and flashes red twice, and a see-through Brain Eater walks across the lava, flashes and
+slows; any tap ends it (a glove taps the lawn after 3 s). While a plant card is held, every lava tile
+shows the red **hot-tile mark** (plants only; it goes on release and on Pause, and a tap on a hot tile
+still plants, with the bite of the lava).
+
+| Level | Kind | Lava tiles | What it is about |
+|--|--|--|--|
+| 1 | Survive 150 s | 3 | The lava lesson: lava burns, so do not plant on it |
+| 2 | Battle | 5 | A wall just behind the lava holds the zombies on it while it burns them |
+| 3 | Conveyor 160 s | 6 | Belt walls go behind the lava, never on it |
+| 4 | Battle | 8 | Fewer safe tiles: choose them |
+| 5 | Survive 180 s | 8 | Necromancers heal faster than lava burns: Cherry them |
+| 6 | Battle | 8 | The crypt's whole army (Medium computer, all ten zombie cards) |
+| 7 | Survive 200 s | 10 | The last stand: Tridents and Brain Rot besiege |
+| 8 | Boss | 6 | The Zombie King, on its own lava |
+
+**The Zombie King** (p5-8) walks the middle lane over its own lava (columns 4 and 5 of that lane, and four
+more tiles round it): a green giant under a gold band and a crown of purple crystals, a purple cape and a
+scepter. In its first phase it slams the plants in front of it with the scepter (warning tiles first) and
+calls two Brain Eaters. At two thirds of its health a **crystal dome** goes up round it for seven seconds
+(crystal purple; peas ping off it, lobbed shots get through at half) and its **crown blazes**. Phase 2 is the
+**lava pour**: three tiles with plants blink in deep violet smoke inside a cream outline for two seconds
+(never the red of a slam and never lava's own orange), then molten streams land on them and burn; it calls
+Necromancers. At a third of its health the second dome goes up and its **cape catches fire**; phase 3 pours
+on a whole lane and calls Trident Zombies, and slams every six seconds. The answer is to stand it on the
+lava: a wall at column 3 stops it there and it burns. Numbers: `Balance.bosses.zombieKing`; looks:
+`src/render/models/bosses/zombieKing.ts` and `BOSS_LOOK.zombieKing`.
+
+**Where the Citadel departs from the content design's starting numbers** (measured with
+`tools/levels.ts --world 5`; the content design's "Shipped values" table in
+`docs/superpowers/specs/2026-11-22-worlds-3-5-content.md` section 1 holds each reason):
+
+| What | Design | Shipped | Why |
+|--|--|--|--|
+| Zombie King hp | 8000-11000 (guide; 9000 start) | **11000** | At 9000 the expert fell to 93.5-95%: the base, not the King, ended his lost fights |
+| p5-8 base | plants 6000 | **10500** | Goes with the King's hp (base and boss hp go together); 11000 / 10500 leaves the expert 96.5-98.5% |
+| p5-1 base | plants 5000 | 4200 | Heavier waves (a Brain Eater every 4.1 s) need the lower base; the beginner still lasts 1.5 min |
+| p5-2 base, income | zombies 3000, x0.8 | 2200, x0.72 | The average player's median ran 4.2-4.4 min against the 4 min cap; at x0.8 the expert won 90% |
+| p5-3 base | plants 6000 | 8000 | With denser waves the expert sat at 94-95% on 6000-7000 |
+| p5-4 base | zombies 3000 | 2400 | The average player's median ran 4.25 min against the 4 min cap |
+| p5-5 base | plants 6000 | 7500 | The expert fell to 93-95% on 5500-6500 with the denser Brain Rot trickle |
+| p5-6 base, income | zombies 3500, x0.9 | 2600, x0.85 | Median 4.4 min against the cap; at x0.9 the expert won 93-94.5% |
+| p5-7 base | plants 6500 | 8000 | The denser Brain Eater trickle took the expert to 92% at 6500 |
+
+The average player's win share is a recorded miss on all eight levels (the expert floor leaves no room for a
+lower average win, as from p4-4) and his 3-star share is held to `plantStarBand`; they are in `KNOWN_MISSES`
+(`tests/ai/long/levelBands.ts`), which `npm run test:balance` expects.
+
+### Backyard finale (zombies, world 5)
+
+Toby's finale, `z5-1` … `z5-8` (`src/adventure/levels/z5.ts`), opens when he has won z4-8. It is the Backyard
+of the plants' world 1 with no twist, every zombie card and every kind of level: the road home to Lukas's
+treehouse (the level card's picture is the treehouse growing nearer). World 5 teaches nothing and unlocks
+nothing. These are the younger player's levels, so the child stand-in (pace 6) is a tuning target from the
+start (plan ruling 1).
+
+| Level | Kind | What it is about |
+|--|--|--|
+| 1 | Battle | All ten zombies: the road to the treehouse (no computer; the garden regrows every 40 s) |
+| 2 | Battle | A Pumpkin Squash leaps on the first zombie: send a cheap Walker ahead |
+| 3 | Breakthrough 300 s | Mines and Squashes: Walkers first, then the big ones |
+| 4 | Battle | Torchwood fire lanes: lasso the Torchwood |
+| 5 | Conveyor 330 s | The belt with all ten, against a garden that grows |
+| 6 | Breakthrough 300 s | The treehouse wall: Bunkers and fire peas; the Trident pierces, Brain Rot melts |
+| 7 | Battle | The last battle before the treehouse |
+| 8 | Boss | King Sunflower |
+
+**King Sunflower** (z5-8) stands before the treehouse on the middle lane (across lanes 1 to 3): a giant
+sunflower with a gold crown, a big smiling face and a leaf cape. In its first phase it throws a **seed
+barrage** (three seeds, no splash) and grows Peashooters. At two thirds of its health its **petals fold
+shut** over its face for eight seconds and every hit counts half (plates, never a dome); phase 2 adds the
+**sunbeam**: the sun gathers in its face and one lane glows gold for two and a half seconds, then burns
+whoever is in it, and it grows Walnut Bombs. At a third the petals close a second time, and phase 3 beams
+two lanes and grows Pumpkin Squashes. Send down another lane. Numbers: `Balance.bosses.kingSunflower`;
+looks: `src/render/models/bosses/kingSunflower.ts` and `BOSS_LOOK.kingSunflower`.
+
+**Where the Backyard finale departs from the content design's starting numbers** (measured with
+`tools/levels.ts --world 5 --who child --pace 6`; "Shipped values (worlds-5 Task 7)" in the content design
+holds each reason). King Sunflower is as designed (13000 hp, z5-8's zombie base 12000): the fight runs 2.5-2.8
+min, an idle player loses, the expert wins 100% and the child 96-98%.
+
+| What | Design | Shipped | Why |
+|--|--|--|--|
+| z5-2 zombie base | 4000 | **6000** | The child won 58.5-67% at 4000; stray shots ended his matches |
+| z5-3 clock, plants base | 240 s, 4500 | **300 s, 9000** | Eased for a five-year-old (Michal, 2026-11-25): the child's win share falls with every second of base he must break |
+| z5-4 zombie base, income | 4000, x1.6 | **6000, x1.0** | The child won 28-36.5% at 4000; the income also keeps the average player under z5-6 |
+| z5-5 clock, bases, garden | 270 s, 7500 / 9300, every 12 s on 20 tiles | **330 s, 11500 / 16000, every 28 s on 9 tiles** | The child's conveyor run is clock-bound; slower regrowth |
+| z5-6 clock, plants base | 240 s, 4500 | **300 s, 9500** | The child won 95% at 240 s but the expert broke the garden in 1.0 min |
+| z5-7 zombie base, income | 4000, x1.8 | **6000, x1.4** | The child won 22.5-30.5% at 4000 |
+
+The child stand-in wins 100 / 66-72 / 65-70 / 66-69 / 57-69 / 74-77 / 42-56 / 96-98% of z5-1..8 on blocks 1, 1001
+and 2001; the beginner on Easy wins 81-100% and the expert 98.5-100%. The cost is the stars: the star bands on
+z5-1..8, the expert's lead on z5-1, 2, 4, 5 and 6, and the expert's median length on z5-3 and z5-6 are recorded
+misses (`Z5_EASED` in `tests/ai/long/levelBands.ts`, "eased for a five-year-old").
+
+### The campaign endings
+
+The first win of a finale (`p5-8` / `z5-8`, judged from the stars the save held before the match) plays the
+side's ending before the result; a later win goes straight to the result. No words: pictures, music and the
+boys' portraits.
+
+- **Lukas** (after the Zombie King): Toby's crypt cracks and crumbles into crystal blocks, the ten plants cheer
+  one after another, Lukas's portrait drops in a gold frame, confetti.
+- **Toby** (after King Sunflower): King Sunflower bows and shrinks to a seed, the ten zombies climb the
+  treehouse ladder, a brain flag with Toby's portrait goes up on the roof, confetti.
+
+One big HOME button (a house, 96 px) goes on at any moment; any tap after 4 s goes on too (the house then
+pulses), so an ending can never freeze. Then the usual result shows, with no next-level button. From then on a
+**trophy** stands on the map's world-5 island (the Citadel for Lukas, the Backyard for Toby), shown from the
+save's stars (`stars['p5-8'] > 0`: no save key of its own, no database rules change); a tap on it replays the
+ending and HOME returns to the map. The code is `src/scenes/ending.ts` (`playEnding`, `firstFinaleWin`,
+`trophyOn`); e2e: `e2e/endings.spec.ts`.
+
+### World 5 proof (MacBook Air M3, Chromium; the iPad is unmeasured)
+
+`npm run perf -- --modes=novsync --scenes=zombieKing,zombieKing3,kingSunflower,kingSunflower2,ending-plants,ending-zombies`
+(load under 4 for the quoted runs; no frame over 50 ms after the entrance in any scene):
+
+| Scene | DPR 1 median / p95 | DPR 2 median / p95 | Draw calls / triangles |
+|--|--|--|--|
+| Zombie King, dome + crown + lava pour (lava glow, embers) | 5.8 / 7.2 ms | 12.5 / 14.8 ms | 270 / 170k |
+| Zombie King, second dome, cape, lane pour | 5.6 / 6.8 ms | 13.1 / 14.9 ms | 269 / 169k |
+| King Sunflower, petals + sunbeam | 5.6 / 6.9 ms | 13.0 / 15.2 ms | 447 / 237k |
+| King Sunflower, second petals, two-lane beam | 5.7 / 7.1 ms | 12.7 / 15.3 ms | 544 / 272k |
+| Lukas's ending | 5.8 / 6.9 ms | 12.3 / 13.8 ms | 245 / 120k |
+| Toby's ending | 5.5 / 11.0 ms | 12.3 / 13.5-14.4 ms | 235 / 121k |
+
+Toby's ending at DPR 2 first missed the 16.6 ms p95 (28.4 / 29.5 / 28.4 ms on three runs: about a twentieth of its frames
+took 28-30 ms while the walkers came in, each one hidden until its turn). Since cdff973 the walkers wait drawn at no size,
+never hidden: on the real build (`npm run build`, DPR 2, 600 frames, load under 4) p95 is 14.4 and 13.5 ms over two runs,
+median 12.3-12.4 ms, at most 1 frame over 22 ms.
+
+The five-year-old tap walk (`LVT_W5_WALK=1 npx playwright test e2e/backyard-zombies.spec.ts --project ipad -g walk`) is a
+signal only. z5-1 was won on the first try (3 stars, 71 zombies sent by taps, no refused tap, next / replay / map pictures on
+the result). z5-2, z5-3 and King Sunflower gave no result inside the walk's wall-clock caps (420 s, 420 s, 600 s): the walk's
+tap polling runs the game well below real time (z5-2's clock read 2:43 after about 7 minutes), and on z5-3 it sent only six
+zombies, so these runs say nothing about win rates (the child stand-in above does). No frozen screen and no refused tap.
+
 ### All the worlds
 
 **The four twists.** A level names its twist tiles (`LevelDef.twist`); how strong each one is
@@ -487,7 +636,7 @@ lives in `Balance.twists`. Both sides are affected the same way.
 | Rocks | A rock tile takes no plant: no card, no belt card, no Rock Wall, no plant boss's summon. Zombies and shots pass it | A boulder on the tile; the tile never lights for a picked card |
 | Fog | Straight, piercing and untargeted lobbed shots fade out a few tiles from where they were fired, so a shooter at the back cannot reach the far base. Heroes, spells and boss attacks are not affected | Low mist over the lawn; a puff where a shot fades |
 | Ice | Zombies, bosses included, walk faster down an icy lane | A blue checker of ice along the lane |
-| Lava | Whatever stands on a lava tile burns, plants and zombies, bosses included. Planting there is allowed | A glowing pool in a basalt crust; orange brackets when a card is picked |
+| Lava | Whatever stands on a lava tile burns, plants and zombies, bosses included. Planting there is allowed | A glowing pool in a basalt crust; the red hot-tile mark on every lava tile while a plant card is held |
 
 A level file that puts a plant on a rock, lists a lane twice or gives fog no reach is refused when
 the level is built. The computer players never place on a rock and keep plants off lava while a
@@ -495,7 +644,7 @@ plain tile is free.
 
 **Bosses** may change their attacks at each shield mark (phases) and can use a generic strike:
 it announces tiles or lanes with blinking warning tiles, then hits them (Titan and Oak fight as
-before; the Moon Howler, the Frost Melon, the Sand Pharaoh, the Cactus King, the Yeti and the Glowcap use both). A boss that falls mid wind-up takes its
+before; the Moon Howler, the Frost Melon, the Sand Pharaoh, the Cactus King, the Yeti, the Glowcap, the Zombie King and King Sunflower use both). A boss that falls mid wind-up takes its
 warning with it.
 
 **The map.** One island per world, in the side's own order, with wooden arrow pictures to step

@@ -61,6 +61,8 @@ const TRIANGLE_OVERRIDES: Record<string, number> = {
   cactusKing: 6000,
   yeti: 6000,
   glowcap: 6000,
+  zombieKing: 6000,
+  kingSunflower: 6000,
 };
 
 describe('the registry', () => {

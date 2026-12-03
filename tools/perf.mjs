@@ -33,6 +33,11 @@
 //   --scenes=cactus                         the Cactus King's boss demo in the Desert (rocks, dust), opt-in
 //   --scenes=yeti                           the Yeti's boss demo on the Tundra's ice lanes under the snow, opt-in
 //   --scenes=glowcap                        the Glowcap's boss demo in the Meadow's fog with fireflies, opt-in
+//   --scenes=zombieKing,zombieKing3         the Zombie King's boss demo over the Citadel's lava (glow, embers, smoke): its first dome,
+//                                           crown and lava pour; then its second dome, burning cape and lane pour, opt-in
+//   --scenes=kingSunflower,kingSunflower2   King Sunflower's boss demo on the Backyard's lawn: its first petals and sunbeam; then
+//                                           its second petals and the two-lane sunbeam, opt-in
+//   --scenes=ending-plants,ending-zombies  the two campaign endings (src/scenes/ending.ts), opt-in
 //   --scenes=howler-p2-8,meadow-p2-7        the real game: p2-8's Howler fight with a full garden, and
 //                                           p2-7 (a busy Meadow survive level: full garden, its waves
 //                                           and flags walking, nobody dying), opt-in
@@ -82,6 +87,14 @@ const SCENES = [
   // lanes under the snow, the Glowcap in the fog with fireflies.
   { name: 'yeti', query: 'scene=boss-demo&boss=yeti&seed=1', setup: 'yeti', optIn: true },
   { name: 'glowcap', query: 'scene=boss-demo&boss=glowcap&seed=1', setup: 'glowcap', optIn: true },
+  // Step 5 Task 2 (opt-in): the finale bosses' fights (their boss demos): the King over the Citadel's lava, King Sunflower on the Backyard's lawn.
+  { name: 'zombieKing', query: 'scene=boss-demo&boss=zombieKing&seed=1', setup: 'zombieKing', optIn: true },
+  { name: 'zombieKing3', query: 'scene=boss-demo&boss=zombieKing&seed=1', setup: 'zombieKing3', optIn: true },
+  { name: 'kingSunflower', query: 'scene=boss-demo&boss=kingSunflower&seed=1', setup: 'kingSunflower', optIn: true },
+  { name: 'kingSunflower2', query: 'scene=boss-demo&boss=kingSunflower&seed=1', setup: 'kingSunflower2', optIn: true },
+  // Step 5 Task 9 (opt-in): the two campaign endings, played on the app's one stage over the map's page.
+  { name: 'ending-plants', query: '', setup: 'endingPlants', optIn: true },
+  { name: 'ending-zombies', query: '', setup: 'endingZombies', optIn: true },
   // Step 2 Task 9 (opt-in): the real Meadow levels, the Howler's fight and a busy survive level.
   { name: 'howler-p2-8', query: '', setup: 'howlerLevel', optIn: true },
   { name: 'meadow-p2-7', query: '', setup: 'meadowBusy', optIn: true },
@@ -426,6 +439,61 @@ const GAME_SETUPS = {
       const s = b.match.state;
       return { units: s.units.length, projectiles: s.projectiles.length, glowcap: s.units.some((u) => u.key === 'glowcap'), fog: s.config.lawn.fog };
     });
+  },
+  /**
+   * The King demo moved on to 10 s, so what is measured (from about 13 s) holds its first uses: the crystal dome and the crown's blaze
+   * at 16.1 s, the first lava pour winding up at 20.1 s (three streams over three tiles) and landing at 22.1 s (the splashes).
+   */
+  async zombieKing(page) {
+    return page.evaluate(() => {
+      const b = window.__lvt.battle;
+      b.advance(10);
+      const s = b.match.state;
+      return { units: s.units.length, projectiles: s.projectiles.length, king: s.units.some((u) => u.key === 'zombieKing'), lava: s.config.lawn.lava?.tiles.length ?? 0 };
+    });
+  },
+  /**
+   * The King demo moved on to 33 s (from about 36 s: its second dome at 35.6 s, the burning cape, the whole-lane lava pour winding up at
+   * 39.6 s with ten streams and landing at 41.6 s with ten splashes, the Trident Zombies, the garden firing), the heaviest of its fight.
+   */
+  async zombieKing3(page) {
+    return page.evaluate(() => {
+      const b = window.__lvt.battle;
+      b.advance(33);
+      const s = b.match.state;
+      return { units: s.units.length, projectiles: s.projectiles.length, king: s.units.some((u) => u.key === 'zombieKing'), lava: s.config.lawn.lava?.tiles.length ?? 0 };
+    });
+  },
+  /**
+   * The King Sunflower demo moved on to 31 s (from about 34 s: the petals shut at 33.9 s, the first sunbeam winding up at 37.4 s and landing at
+   * 39.9 s, its seeds, the second petals at 42.9 s).
+   */
+  async kingSunflower(page) {
+    return page.evaluate(() => {
+      const b = window.__lvt.battle;
+      b.advance(31);
+      const s = b.match.state;
+      return { units: s.units.length, projectiles: s.projectiles.length, sunflower: s.units.some((u) => u.key === 'kingSunflower') };
+    });
+  },
+  /** The King Sunflower demo moved on to 43 s (from about 46 s: the second petals, the two-lane sunbeam winding up at 46.4 s and landing at 48.9 s, the fall at 50.4 s). */
+  async kingSunflower2(page) {
+    return page.evaluate(() => {
+      const b = window.__lvt.battle;
+      b.advance(43);
+      const s = b.match.state;
+      return { units: s.units.length, projectiles: s.projectiles.length, sunflower: s.units.some((u) => u.key === 'kingSunflower') };
+    });
+  },
+  /** Lukas's ending (Toby's crypt cracks into crystal, the plants cheer, his portrait drops in its frame), played on the stage after login. */
+  async endingPlants(page) {
+    await this.login(page);
+    return page.evaluate(() => { window.__lvt.playEnding('plants', { onDone() {} }); return { ending: document.querySelector('.ending') !== null }; });
+  },
+  /** Toby's ending (King Sunflower bows and shrinks to a seed, the zombies climb the ladder, the brain flag goes up), played on the stage after login. */
+  async endingZombies(page) {
+    await this.login(page);
+    return page.evaluate(() => { window.__lvt.playEnding('zombies', { onDone() {} }); return { ending: document.querySelector('.ending') !== null }; });
   },
   /** The Melon demo moved on to 20 s (its second barrage in the air, ten zombies on the ice, its Peashooters firing), then left to play live. */
   async melon(page) {

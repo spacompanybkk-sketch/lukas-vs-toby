@@ -97,6 +97,23 @@ Eased (Task 10, 2026-11-25): Michal asked for the Meadow to be winnable by a fiv
 | p5-7 | survive 200 s | p5-4 + [0,3] [4,3] | The last stand: Tridents and Brain Rot besiege | TZ + BR flags at 60, 120, 170 s | 10 | plants 6500 |
 | p5-8 | boss | [2,4] [2,5] [0,6] [4,6] [1,3] [3,3] | Zombie King (§2), the plant campaign's finale | boss in lane 2 over its own lava; BE trickle | 10 | plants 6000, start energy 700 |
 
+**Shipped values (worlds-5 Task 6, 2026-11-26).** The table above is the design; tuning against the level stand-ins (`tools/levels.ts --world 5`, blocks 1 / 1001 / 2001) shipped these instead (spec value → shipped, reason). Waves are denser than described in every hold-out level; the kinds, lava, cards and opponents' cards are as designed.
+
+| level | field | spec | shipped | reason |
+|---|---|---|---|---|
+| p5-1 | plants base | 5000 | 4200 | the average player won 100% at 5000; heavier waves (Brain Eater every 4.1 s) need the lower base, and the beginner still lasts 1.5 min |
+| p5-2 | zombie base | 3000 | 2200 | the average player's median ran 4.2-4.4 min against the 4 min cap |
+| p5-2 | computer income | ×0.8 | ×0.72 | at ×0.8 the expert won 90%; at ×0.65 the average median passed 4.3 min |
+| p5-3 | plants base | 6000 | 8000 | with denser waves the expert sat at 94-95% on 6000-7000; 8000 gives 97-98% |
+| p5-4 | zombie base | 3000 | 2400 | the average player's median ran 4.25 min against the 4 min cap |
+| p5-5 | plants base | 6000 | 7500 | the expert fell to 93-95% on 5500-6500 with the denser Brain Rot trickle; 7500 gives 97-97.5% |
+| p5-6 | zombie base | 3500 | 2600 | the average player's median ran 4.4 min against the 4 min cap |
+| p5-6 | computer income | ×0.9 | ×0.85 | at ×0.9 the expert won 93-94.5%; ×0.85 gives 96.5-97.5% |
+| p5-7 | plants base | 6500 | 8000 | the denser Brain Eater trickle (every 3.4 s) took the expert to 92% at 6500; 8000 gives 96-99% |
+| p5-8 | plants base | 6000 | 10500 | goes with the King's hp 11000 (Ruling 3); at 6000 the expert won 93.5% |
+
+p5-4's income (×0.85) is as designed. The average player's win band is a recorded miss on all eight levels (plan ruling 2); see `KNOWN_MISSES` in `tests/ai/long/levelBands.ts`.
+
 **Zombies, z5 (i 33–40), the Backyard, no twist.** The road home to Lukas's treehouse: world 1's lawn, every card, every kind. The level card's picture is the treehouse growing nearer.
 
 | id | kind | the one idea | opponent / garden | cards | base hp |
@@ -109,6 +126,26 @@ Eased (Task 10, 2026-11-25): Michal asked for the Meadow to be winnable by a fiv
 | z5-6 | breakthrough 240 s | The treehouse wall: Bunkers and fire peas; the Trident pierces, the Brain Rot melts | Av at column 5 in every lane, T + P behind in lanes 1–3 | 10 | plants 4500, zombies 14000 |
 | z5-7 | battle | The last battle before the treehouse | Easy ×1.8; all ten plant cards (probe: Easy ×1.5 at i 40 gives average 3★ 57, band 31–51) | 10 | plants 5000, zombies 4000 |
 | z5-8 | boss | King Sunflower (§2) at the treehouse | prepared P at [0,3] [4,3], T at [0,2] [4,2] | 10 | zombies 12000 |
+
+**Shipped values (worlds-5 Task 7, 2026-11-26).** Toby's world is tuned for a five-year-old (plan Ruling 1, Michal 2026-11-25): the `child` stand-in (pace 6) wins at least 60% of z5-1..3 and 40% of z5-4..8 on blocks 1 / 1001 / 2001 (z5-1 100, z5-2 66-72, z5-3 65.5-70, z5-4 66-69, z5-5 57-69.5, z5-6 74.5-76.5, z5-7 42.5-56, z5-8 96-98), the beginner on Easy wins 81-100% and the expert 98.5-100%. The kinds, cards, gardens, opponents' cards and clocks are as designed except where listed (spec value → shipped, reason). z5-1's garden tiles are not in the table: Peashooters at [1,1] [3,1], a Torchwood at [2,2], an Avocado Bunker at [2,4], regrowing every 40 s on six more tiles.
+
+| level | field | spec | shipped | reason |
+|---|---|---|---|---|
+| z5-2 | zombie base | 4000 | 6000 | the child won 58.5-67% at 4000; stray shots ended his matches |
+| z5-3 | clock | 240 s | 300 s | the child's win share falls with every second of base he must break (a bigger base needs the longer clock); 300 s is the breakthrough ceiling |
+| z5-3 | plants base | 4500 | 9000 | lengthens the expert's median from 0.93 to 1.30 min; more would cost the child (11500: 37-40%). The expert's 1.5 min median stays a recorded miss |
+| z5-4 | zombie base | 4000 | 6000 | the child won 28-36.5% at 4000 |
+| z5-4 | computer income | ×1.6 | ×1.0 | the child won 46-60% at ×1.3 and 58-66.5% at ×1.15, but the average player's win then sat 0.5-1.5 under z5-6's (100%) on the 1001 / 2001 blocks, failing the ramp check (no level harder than the one two later); ×1.0 gives child 66-69%, average 99.5-100 |
+| z5-5 | clock | 270 s | 330 s | the child's conveyor run is clock-bound (median 5.0 min at 300 s: 38.5-48.5%); 330 s gives 57-69.5% |
+| z5-5 | plants base | 7500 | 11500 | the expert's median was 1.29-1.31 min at 7500; 1.53-1.55 at 11500 |
+| z5-5 | zombie base | 9300 | 16000 | the child's stray losses; the garden's shots no longer end his run |
+| z5-5 | garden growth | every 12 s, 20 tiles (as z4-5 before Task 10) | every 28 s, 9 tiles | slower regrowth as z4-5 (24 s) for the child; 28 s keeps the expert at 1.5 min with the bigger base |
+| z5-6 | clock | 240 s | 300 s | the child won 95% at 240 s but the expert broke the garden in 1.0 min |
+| z5-6 | plants base | 4500 | 9500 | the child 74.5-76.5%, the beginner 81.5-83% (at 13000: child 42-44.5%, beginner 49-54.5%); the expert's median 1.22 min stays a recorded miss, the average player's 1.49-1.51 |
+| z5-7 | zombie base | 4000 | 6000 | the child won 22.5-30.5% at 4000 |
+| z5-7 | computer income | ×1.8 | ×1.4 | the child 42.5-56% (×1.3: 46-60 on the same base, ×1.5: 39.5-48) |
+
+King Sunflower is unchanged (13000 hp, z5-8's zombie base 12000 as designed): the fight runs 2.5-2.8 min for the average player and the expert, an idle player loses, the expert wins 100% and the child 96-98%. The star bands on z5-1..8, the expert's lead on z5-1, 2, 4, 5, 6 (z5-2 and z5-4 on some blocks) and the expert's median length on z5-3 and z5-6 (1.30 and 1.22 min against 1.5) are recorded misses (`Z5_EASED` in `tests/ai/long/levelBands.ts`).
 
 ## 2. The six bosses
 
@@ -143,7 +180,7 @@ All use the existing toolkit (`slam`, `summon`, `barrage`, `shield`, `strike` wi
 |---|---|---|
 | Built from | `bipedModel` as the Titan, bigger: a crystal crown matching Toby's crypt, a purple cape, a scepter; `phaseParts`: the crown lights in phase 2, the cape burns in phase 3 | plant kit, half resolution: a giant Sunflower with a crown and a leaf cape, `pupils`, petals that fold shut (`petalsL`/`petalsR`), standing before Lukas's treehouse |
 | Size | scale 3.2, half width 0, lane 2, speed 0.1 | scale 4, half width 1, column 0, guardFactor 0.5 |
-| hp | 9000, tune 8000–11000 | 13000, tune 11000–15000 |
+| hp | 9000, tune 8000–11000; tuned to 11000 (2026-11-26) with p5-8's plants base 10500 (the table's 6000): at 9000 hp the expert fell to 93.5–95% on bases of 6000–7200 (the base, not the King, ended his lost fights), and 9000 / 8000 left him 95–96; 11000 / 9000 left him 95.5–97, 11000 / 10500 96.5–98.5 | 13000, tune 11000–15000 |
 | Shields | at 0.66 and 0.33: 7 s crystal dome, ×0.5 | at 0.66 and 0.33: 8 s petals close, ×0.5 (new `petals` variant) |
 | Phase 1 | summon 2 BE at level 2 every 8 s; scepter slam every 11 s, 400/180 | barrage of 3 seeds every 9 s, 200; summon 2 P every 12 s |
 | Phase 2 | **lava pour**: strike 3 tiles with plants, 2 s wind-up, 60, burn 4 s at 20 dps; summon 1 N every 8 s; slam every 8 s | **sunbeam**: strike 1 lane, 2.5 s wind-up, 100, burn 3 s at 15 dps; barrage of 4; summon 2 W |

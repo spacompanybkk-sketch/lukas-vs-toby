@@ -29,6 +29,8 @@ import { go, screen } from './store';
 import { TitleDemo } from './TitleDemo';
 import { AlmanacStage } from '../scenes/almanacStage';
 import { MapStage } from '../scenes/mapStage';
+import { playEnding, setEndingStage } from '../scenes/ending';
+import { setUiSoundStop } from '../ui/uiSound';
 import { mapLevels } from '../ui/screens/Map';
 import { previewWorlds } from './previewWorlds';
 import { TEACHES } from '../adventure/levels/teaches';
@@ -128,6 +130,9 @@ export function mountGame(
   // The Adventure map's board, on the same stage too.
   const map = stage ? new MapStage(stage) : null;
   lvt.map = map;
+  // The campaign endings play on this stage too (the result after a finale's first win, the map's trophy).
+  setEndingStage(stage);
+  lvt.playEnding = playEnding;
   // The map e2e and screenshots: stand-in worlds (2 and 3 unless `worlds` says) on the map, copies
   // of world 1 with their arena's twist; the twist e2e plays them. Only on the debug hooks.
   // With `lessons`, the stand-ins carry the world-2 lessons written ahead of their levels (`TEACHES`).
@@ -233,6 +238,7 @@ export function mountGame(
   const onGesture = (): boolean | Promise<boolean> =>
     audio.needsGesture ? audio.unlock().then(() => !audio.needsGesture) : true;
 
+  setUiSoundStop((name) => audio.stop(name));
   const playUi = (name: Parameters<AudioEngine['play']>[0], opts?: { pitch?: number }): void => audio.play(name, opts);
   const playMusic = (theme: Parameters<AudioEngine['startMusic']>[0]): void => audio.startMusic(theme);
 
@@ -252,6 +258,8 @@ export function mountGame(
   return () => {
     stopScreens();
     stopPending();
+    setEndingStage(null);
+    setUiSoundStop(null);
     render(null, ui);
     stopVersusDebug();
     versus.dispose();
