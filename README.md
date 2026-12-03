@@ -613,10 +613,12 @@ ending and HOME returns to the map. The code is `src/scenes/ending.ts` (`playEnd
 | King Sunflower, petals + sunbeam | 5.6 / 6.9 ms | 13.0 / 15.2 ms | 447 / 237k |
 | King Sunflower, second petals, two-lane beam | 5.7 / 7.1 ms | 12.7 / 15.3 ms | 544 / 272k |
 | Lukas's ending | 5.8 / 6.9 ms | 12.3 / 13.8 ms | 245 / 120k |
-| Toby's ending | 5.5 / 11.0 ms | 12.3 / **28.4** ms | 235 / 121k |
+| Toby's ending | 5.5 / 11.0 ms | 12.3 / 13.5-14.4 ms | 235 / 121k |
 
-Toby's ending at DPR 2 misses the 16.6 ms p95 (median 12.3 ms, but about a twentieth of its frames take 28-30 ms; seen on
-three runs, 28.4 / 29.5 / 28.4 ms; worst frame 30-39 ms, none over 50): recorded, not tuned in Task 9.
+Toby's ending at DPR 2 first missed the 16.6 ms p95 (28.4 / 29.5 / 28.4 ms on three runs: about a twentieth of its frames
+took 28-30 ms while the walkers came in, each one hidden until its turn). Since cdff973 the walkers wait drawn at no size,
+never hidden: on the real build (`npm run build`, DPR 2, 600 frames, load under 4) p95 is 14.4 and 13.5 ms over two runs,
+median 12.3-12.4 ms, at most 1 frame over 22 ms.
 
 The five-year-old tap walk (`LVT_W5_WALK=1 npx playwright test e2e/backyard-zombies.spec.ts --project ipad -g walk`) is a
 signal only. z5-1 was won on the first try (3 stars, 71 zombies sent by taps, no refused tap, next / replay / map pictures on

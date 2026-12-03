@@ -46,7 +46,7 @@ const TOBY_FLOOR = 'the zombie levels are the younger player\'s: the beginner fl
 const TUNDRA_BELT = 'the sensible players break the 7000 base before the growing garden bites; a 9000 base holds the average player 1.52-1.58 min (on the line) and takes the beginner to 3.4 min and 87.5-89%';
 
 const Z4_EASED = (numbers: string): string => `${numbers}; eased for a five-year-old, Michal 2026-11-25 (worlds-4 Task 10)`;
-const Z5_EASED = (numbers: string): string => `${numbers}; eased for a five-year-old, Michal 2026-11-25 (worlds-5 Task 7)`;
+const Z5_EASED = (numbers: string): string => `${numbers}; eased for a five-year-old (plan Ruling 1, Michal 2026-11-25), worlds-5 Task 7 2026-11-26`;
 const TUNDRA_P4_BELT = 'a belt is played alike by the average player and the expert (tuned base 6250: the expert 94.5 / 96 / 97); every density that takes the average player down takes the expert with him (a denser early rush with a 8000 base: expert 69 / 67.5 / 68, average 54 / 59.5 / 54)';
 const TUNDRA_P4_BATTLE = 'a battle\'s 3 stars need the plants\' base at 80% when the zombie base falls, which the average player does in 0-6% of his wins whatever the bases (plants 6000-12000, zombies 1200-3000, Medium income ×0.7-1.0: 0-6%)';
 const TUNDRA_P4_SURVIVE = 'the expert and the average player hold the same waves (expert 100 on every block): any wave dense enough to beat the average player beats the expert too (hot topics and flags: no gap; with a ramp of Brain Eaters at a 5000 base: expert 77.5, average 70)';

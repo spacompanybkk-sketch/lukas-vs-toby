@@ -90,7 +90,7 @@ describe('the world-5 bosses', () => {
       const shield = row.patterns.find((p) => p.kind === 'shield');
       expect(shield).toMatchObject({ atHealth: [0.66, 0.33] });
     }
-    expect(BALANCE.bosses.zombieKing.hp).toBe(11000); // tuned with p5-8's 9000 base (Task 6)
+    expect(BALANCE.bosses.zombieKing.hp).toBe(11000); // tuned in Task 6 (p5-8's base then 9000; it ships at 10500 since d67abcf)
     expect(BALANCE.bosses.kingSunflower.hp).toBe(13000);
     expect(BALANCE.bosses.kingSunflower.col).toBe(0);
     expect(BALANCE.bosses.kingSunflower.guardFactor).toBe(0.5);
