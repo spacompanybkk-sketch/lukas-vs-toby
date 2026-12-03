@@ -16,6 +16,7 @@ import { WaveBar, waveProgress } from '../../src/ui/hud/WaveBar';
 import { BattleScreen } from '../../src/ui/screens/BattleScreen';
 import type { BattleSessionLike } from '../../src/ui/screens/BattleScreen';
 import { setUiSound } from '../../src/ui/uiSound';
+import { signal } from '@preact/signals';
 
 let root: HTMLElement;
 let sounds: string[];
@@ -244,6 +245,29 @@ describe('the battle screen in a level', () => {
     const { s } = levelSession('p1-8');
     screen(s, { bossBar: <i data-test-boss /> });
     expect(need('[data-hud-slot="boss"] [data-test-boss]')).toBeDefined();
+  });
+
+  it('the boss bar goes with the rest of the top HUD once the level\'s result (or the campaign ending) is up', () => {
+    const { s, c } = levelSession('p5-8');
+    const ready = signal(false);
+    const sess = { ...s, resultReady: ready };
+    const out: LevelOutcome = { levelId: 'p5-8', won: true, stars: 2, coins: 60, newStars: 2, unlocked: null, next: null, starsBefore: 0 };
+    screen(sess, { level: out, onMap: () => {} });
+    act(() => { c.hud.boss.value = { key: 'zombieKing', hp: 10, max: 100, shield: false, notches: [] }; });
+    expect(q('[data-hud="boss"]')).not.toBeNull();
+    // The match is decided but the base is still falling: the bar stays with the top HUD.
+    act(() => { c.hud.boss.value = { key: 'zombieKing', hp: 0, max: 100, shield: false, notches: [] }; c.hud.result.value = { winner: 'plants', playerWon: true }; });
+    expect(q('[data-hud="boss"]')).not.toBeNull();
+    // The result is up (a first finale win: the ending plays first): no boss bar over it.
+    act(() => { ready.value = true; });
+    expect(document.querySelector('.ending')).not.toBeNull();
+    expect(q('[data-hud-slot="boss"]')).toBeNull();
+    expect(q('[data-hud="boss"]')).toBeNull();
+    // Nor over the stars and coins after it.
+    act(() => { document.querySelector<HTMLElement>('[data-action="ending-home"]')?.click(); });
+    expect(document.querySelector('.ending')).toBeNull();
+    expect(q('.lresult')).not.toBeNull();
+    expect(q('[data-hud-slot="boss"]')).toBeNull();
   });
 
   it('the pause menu has one way out (Quit), in a level as in a Quick Battle: no separate map button', () => {

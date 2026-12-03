@@ -253,6 +253,9 @@ export function BattleScreen(props: BattleScreenProps) {
       {/* BOSS BAR SLOT (Task 3): the bosses task's bar, nothing else. A passed bar wins; otherwise the
           live one, whose own box places itself on the screen (display: contents); its entrance card
           sits beside it, in the top band; in a level it sits under the level's goal bars. */}
+      {/* Gone with the top HUD once a level's result is up: the fallen boss's empty bar never hangs
+          over the stars, nor over the campaign ending that plays first after a finale. */}
+      <ResultClears hud={hud} resultReady={session.resultReady} clear={level !== null || ctl.endless != null}>
       {bossBar !== undefined
         ? <div class="battle__boss" data-hud-slot="boss">{bossBar}</div>
         : (
@@ -260,6 +263,7 @@ export function BattleScreen(props: BattleScreenProps) {
             <LiveBoss hud={hud} onSkip={() => session.skipBossEntrance?.()} />
           </div>
         )}
+      </ResultClears>
       <LiveBottom ctl={ctl} portraits={portraits} powers={powers} boys={boys} />
       {ctl.levelHud !== undefined && session.tileToClient !== undefined && (
         <IncomingCues incoming={ctl.levelHud.incoming} at={(lane, side) => session.tileToClient?.(lane, side === 'zombies' ? 9 : 0) ?? null} />
@@ -282,7 +286,7 @@ export function BattleScreen(props: BattleScreenProps) {
 }
 
 /**
- * The battle HUD's top (energy, clock, pause, base bars), gone while a level's result is up, so its
+ * The battle HUD's top (energy, clock, pause, base bars) and the boss bar, gone while a level's result is up, so its
  * stars, coins and unlock show on a clear screen. A Quick Battle's result keeps it.
  */
 function ResultClears({ hud, resultReady, clear, children }: { hud: HudSignals; resultReady: ReadonlySignal<boolean> | undefined; clear: boolean; children: ComponentChildren }) {

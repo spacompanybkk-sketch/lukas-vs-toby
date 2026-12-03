@@ -472,6 +472,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
 export function playEnding(side: Faction, opts: EndingOptions): EndingHandle {
   const now = opts.clock ?? ((): number => performance.now());
   const started = now();
+  // The battle's win sting (about 4 s) starts in the same frame as a finale's ending: fade it out,
+  // so the ending's own tune is the only fanfare.
+  stopUiSound('win');
   const root = el('div', `ending ending--${side}`);
   root.dataset.ending = side;
   root.setAttribute('role', 'dialog');

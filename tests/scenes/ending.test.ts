@@ -144,6 +144,18 @@ describe('the ending, HTML layer only (no stage)', () => {
     handle.dispose();
   });
 
+  it('starting the ending fades out the battle\'s win sting, so two fanfares never play over each other', () => {
+    const stopped: string[] = [];
+    setUiSoundStop((n) => { stopped.push(n); });
+    for (const side of ['plants', 'zombies'] as const) {
+      stopped.length = 0;
+      const handle = playEnding(side, { onDone: () => {} });
+      expect(stopped, side).toEqual(['win']);
+      handle.dispose();
+    }
+    setUiSoundStop(null);
+  });
+
   it('after 4 s the house pulses (a picture cue to tap on)', () => {
     vi.useFakeTimers();
     const handle = playEnding('plants', { onDone: () => {} });
@@ -174,9 +186,9 @@ describe('the ending, HTML layer only (no stage)', () => {
       expect(target).not.toBe(document.body);
       expect((target as Node).isConnected, 'its target left the page').toBe(false);
     }
-    expect(stopped).toEqual(['ending']);
+    expect(stopped).toEqual(['win', 'ending']); // the win sting at the start, the tune on dispose
     handle.dispose();
-    expect(stopped).toEqual(['ending']); // once
+    expect(stopped).toEqual(['win', 'ending']); // once
   });
 
   it('dispose takes the layer and every timer out, and a dispose twice or after a tap is harmless', () => {
