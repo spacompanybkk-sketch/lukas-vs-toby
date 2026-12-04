@@ -16,7 +16,7 @@ import { installDebug, installVersusDebug, markReady } from './debug';
 import { pageVersusFlow } from './pageVersus';
 import { deviceDefaults, loadSettings } from './settings';
 import { isPhoneDevice } from './device';
-import type { Settings } from './settings';
+import type { Settings, Quality } from './settings';
 import { board } from './board';
 import { announceCloudMode } from './cloudMode';
 import { session } from './session';
@@ -231,11 +231,20 @@ export function mountGame(
     }
   });
 
+  // Two-device Versus renders at Low whatever the player chose: both screens wait for the slower
+  // one, so frame rate is lag. The saved choice is untouched and comes back after the match.
+  let chosenQuality: Quality = loadSettings(undefined, deviceDefaults(phone)).quality;
+  const applyQuality = (): void => {
+    const s = screen.peek();
+    stage?.setQuality(s.name === 'battle' && s.options.online !== undefined ? 'low' : chosenQuality);
+  };
+  const stopQuality = effect(() => { screen.value; applyQuality(); });
   const onSettingsChange = (s: Settings): void => {
     audio.setVolume('music', s.music);
     audio.setVolume('sfx', s.sfx);
     audio.setMuted(s.muted);
-    stage?.setQuality(s.quality);
+    chosenQuality = s.quality;
+    applyQuality();
   };
   // Every gesture: cheap while audio runs, and the way back after Safari suspends or interrupts it.
   const onGesture = (): boolean | Promise<boolean> =>
@@ -260,6 +269,7 @@ export function mountGame(
 
   return () => {
     stopScreens();
+    stopQuality();
     stopPending();
     setEndingStage(null);
     setUiSoundStop(null);
